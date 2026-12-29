@@ -13,8 +13,8 @@
 <aside><h3>Road attributes</h3><div id="note" role="status">Choose a section .gpkg or a ZIP of sections. The filename identifies the section.</div>
 <div id="details" hidden><b id="lengthText"></b><p>Drag a vertex to move it. Drag a segment to add a vertex. Alt-click a vertex to remove it.</p>
 <button id="undo">Undo shape</button> <button id="reset">Reset road</button><div id="form"></div></div>
-<p id="help">Local drafts stay in this tab. Download your work before closing. Shared editing requires a configured KHRI server.</p></aside></main>
-<dialog id="login"><form method="dialog"><h2>Shared workspace</h2><label>KHRI server URL<input id="url" required placeholder="https://…"></label><label>Admin or section key<input type="password" id="key" required></label><button class="primary">Connect</button> <button type="button" onclick="this.closest('dialog').close()">Cancel</button></form></dialog>
+<p id="help">Local drafts stay in this tab. Download your work before closing. Open your private KHRI link for online editing.</p></aside></main>
+<dialog id="login"><form method="dialog"><h2>Shared workspace</h2><label><input id="url" type="hidden" value="https://khri-road-sections.itzarunrnath.chatgpt.site"></label><label>Admin or section key<input type="password" id="key" required></label><button class="primary">Connect</button> <button type="button" onclick="this.closest('dialog').close()">Cancel</button></form></dialog>
 <dialog id="newroad"><form id="insert"><h2>New road</h2><p>Enter the road name and available attributes. Check the section and chainages before adding.</p><div id="attrs"></div><footer><div id="issue" role="alert"></div><button class="primary">Add to Roads</button> <button type="button" id="discard">Discard</button></footer></form></dialog>
 <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/ol@10.6.1/dist/ol.js"></script>
@@ -217,8 +217,8 @@ function render(){
  $('finish').disabled=busy||!current||(lock&&!admin&&!!api)
  $('finish').textContent=current?.state==='Complete'?'Reopen section':'Mark complete'
  $('download').disabled=!current||busy
- $('link').hidden=!admin||!current
- $('refresh').hidden=!admin
+ $('link').hidden=!admin||!current?.key
+ $('refresh').hidden=!api
  $('upload').hidden=!!api&&!admin
  modify.setActive(!lock&&!drawing&&vector.getVisible())
  $('draw').disabled=lock||!vector.getVisible()||table?.toLowerCase()!=='roads'
@@ -331,8 +331,10 @@ modify.on('modifystart',()=>historyList.push(road.getGeometry().clone()))
 modify.on('modifyend',guard(()=>shape(historyList.at(-1))))
 $('undo').onclick=guard(()=>{if(road&&historyList.length){const g=road.getGeometry();road.setGeometry(historyList.pop());shape(g)}})
 $('reset').onclick=guard(()=>{if(!road)return;const g=road.getGeometry();road.setGeometry(road.initial.clone());try{update(Object.fromEntries(Object.entries(road.original).filter(([k])=>k!==pk)));choose(road)}catch(e){road.setGeometry(g);throw e}})
+const sharedHost='https://khri-road-sections.itzarunrnath.chatgpt.site'
+const portal='https://khri-pwd.github.io/Road-Network-Editor-TVM/'
 async function request(path,body){
- const r=await fetch(api+'/sections'+path,{method:body?'POST':'GET',headers:{Authorization:'Bearer '+token},body,cache:'no-store'})
+ const r=await fetch(api+'/sections'+path,{method:body?'POST':'GET',headers:api===sharedHost?{'X-Section-Key':token}:{Authorization:'Bearer '+token},body,cache:'no-store'})
  if(!r.ok)throw Error((await r.text()).slice(0,200)||'Server error')
  return r
 }
@@ -372,7 +374,7 @@ async function save(state){
 $('save').onclick=guard(()=>save('Draft'))
 $('finish').onclick=guard(()=>current.state==='Complete'?save('Draft'):confirm('Mark the entire section complete, including all layers?')&&save('Complete'))
 $('download').onclick=guard(()=>{
- snapshot();const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([current.bytes]));a.download=current.name+'_'+(current.dirty?'Draft':current.state)+'.gpkg';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)
+ snapshot();const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([current.bytes]));a.download=current.name.replaceAll('/','-')+'_'+(current.dirty?'Draft':current.state)+'.gpkg';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)
 })
 $('bulk').onclick=guard(async()=>{
  if(busy)return
@@ -412,11 +414,21 @@ $('login').onsubmit=guard(async e=>{
  api=u.origin;token=$('key').value;$('login').close()
  try{await refresh()}catch(e){if($('connect').textContent!=='Disconnect'){api=token=''}throw e}
 })
-$('link').onclick=guard(async()=>{await navigator.clipboard.writeText(location.href.split('#')[0]+'#'+new URLSearchParams({server:api,key:current.key}));note('Private edit link copied. Share only with this section.')})
+$('link').onclick=guard(async()=>{await navigator.clipboard.writeText(portal+'#'+new URLSearchParams(api===sharedHost?{key:current.key}:{server:api,key:current.key}));note('Private edit link copied. Share only with this section.')})
 $('files').disabled=true
 guard(async()=>{
- sql=await sqlite3InitModule();render();$('files').disabled=false
  const p=new URLSearchParams(location.hash.slice(1))
+ if(p.has('key')&&!p.has('server')){
+ history.replaceState(null,'',location.pathname)
+ api=sharedHost;token=p.get('key')
+ $('upload').hidden=true;$('bulk').hidden=true;note('Opening private workspace…')
+ sql=await sqlite3InitModule()
+ await refresh()
+ $('files').disabled=false;$('bulk').hidden=!admin
+ $('help').textContent='Save drafts online before leaving. Use your original private link to return.'
+ return
+ }
+ sql=await sqlite3InitModule();render();$('files').disabled=false
  if(p.has('server')){
  $('url').value=p.get('server');$('key').value=p.get('key')||'';history.replaceState(null,'',location.pathname);$('login').showModal()
  }
