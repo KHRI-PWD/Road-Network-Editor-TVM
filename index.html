@@ -1,0 +1,221 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Road Network Editor · KHRI</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ol@10.6.1/ol.css">
+<style>
+*{box-sizing:border-box}body{margin:0;color:#173554;font:14px/1.45 system-ui;background:#edf3f6}header,nav{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 18px;background:#11304c;color:white}header strong{color:#70e4c6;letter-spacing:2px;border-right:1px solid #567085;padding-right:14px}header b{font-size:18px}header span{margin-left:auto}nav{background:white;color:inherit;border-bottom:1px solid #cedae2}main{display:grid;grid-template-columns:260px 1fr 300px;height:calc(100dvh - 126px);min-height:510px}aside{background:white;padding:16px;overflow:auto}h3{font-size:12px;letter-spacing:1.5px;text-transform:uppercase;color:#50708a;margin:0 0 12px}button,input,select,textarea,.btn{font:inherit;color:inherit;background:white;border:1px solid #ccd9e2;padding:8px 11px;border-radius:7px;max-width:100%}button,.btn{cursor:pointer;font-weight:600}button:hover,.active{background:#e1f5f2;color:#006554}.primary,.btn{background:#007668;color:white;border-color:#007668}.primary:hover{background:#00584d;color:white}button:disabled{opacity:.5;cursor:default}aside input,textarea,aside select,#roads button,#sections button{display:block;width:100%;text-align:left;margin:5px 0 10px;overflow-wrap:anywhere}p,small,label{color:#51687c;font-size:13px}.btn{color:white}hr{border:0;border-top:1px solid #dae3e9;margin:18px 0}#map{min-width:0;position:relative}#tools{position:absolute;z-index:3;right:10px;top:10px;box-shadow:0 3px 16px #1233}#note{background:#e0f4ef;padding:10px;color:#005c55;border-radius:6px;margin-bottom:12px;overflow-wrap:anywhere}#form{margin-top:12px}#info{color:#84efda}dialog{border:none;border-radius:12px;width:380px}dialog input{width:100%;margin-bottom:12px}dialog::backdrop{background:#0b223b88}@media(max-width:850px){main{display:flex;flex-direction:column;height:auto}#map{height:54vh;order:-1}#roads,#sections{max-height:175px;overflow:auto}header span{margin:0}nav{padding:8px}aside{overflow:visible}}
+</style>
+<header><strong>KHRI</strong><b>Road Network Editor</b> Thiruvananthapuram <span id="info">Loading GIS…</span></header>
+<nav><label class="btn" id="upload">＋ Upload sections<input hidden id="files" type="file" accept=".gpkg" multiple></label>
+<a href="https://github.com/KHRI-PWD/Road-Network-Editor-TVM/blob/main/SETUP.md" target="_blank" rel="noopener noreferrer">Guide</a><button id="connect">Shared workspace</button><button id="refresh" hidden>Refresh sections</button><button id="link" hidden>Copy section link</button>
+<button id="save" disabled>Save draft</button><button class="primary" id="finish" disabled>Mark complete</button><button id="download" disabled>↓ GeoPackage</button></nav>
+<main><aside><h3>Sections</h3><div id="sections"></div><hr><h3 id="count">Roads</h3><select id="layers" hidden></select><input id="search" placeholder="Find road or ID"><div id="roads"></div></aside>
+<div id="map"><div id="tools"><button id="fit">Fit section</button> <button id="snap">Snap off</button></div></div>
+<aside><h3>Road attributes</h3><div id="note" role="status">Choose one .gpkg per section. The filename identifies the section.</div>
+<div id="details" hidden><b id="lengthText"></b><p>Drag a vertex to move it. Drag a segment to add a vertex. Alt-click a vertex to remove it.</p>
+<button id="undo">Undo shape</button> <button id="reset">Reset road</button><div id="form"></div></div>
+<p id="help">Local drafts stay in this tab. Download your work before closing. Shared editing requires a configured KHRI server.</p></aside></main>
+<dialog id="login"><form method="dialog"><h2>Shared workspace</h2><label>KHRI server URL<input id="url" required placeholder="https://…"></label><label>Admin or section key<input type="password" id="key" required></label><button class="primary">Connect</button> <button type="button" onclick="this.closest('dialog').close()">Cancel</button></form></dialog>
+<script src="https://cdn.jsdelivr.net/npm/ol@10.6.1/dist/ol.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/proj4@2.15.0/dist/proj4.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@sqlite.org/sqlite-wasm@3.49.1-build1/sqlite-wasm/jswasm/sqlite3.js"></script>
+<script>
+'use strict'
+const $=id=>document.getElementById(id),note=t=>$('note').textContent=t,quote=s=>'"'+s.replaceAll('"','""')+'"'
+const guard=fn=>async(...args)=>{try{await fn(...args)}catch(e){note(e.message);console.error(e)}}
+const items=new Map(), source=new ol.source.Vector(),selected=new ol.Collection(), wkb=new ol.format.WKB({hex:false,ewkb:false})
+for(let z of [43,44])proj4.defs('EPSG:326'+z,'+proj=utm +zone='+z+' +datum=WGS84 +units=m +no_defs')
+ol.proj.proj4.register(proj4)
+const line=color=>new ol.style.Style({stroke:new ol.style.Stroke({color,width:4})})
+const blue=line('#1160bf'),orange=line('#f65e14')
+const vector=new ol.layer.Vector({source,style:f=>f===road?orange:blue})
+const map=new ol.Map({target:'map',layers:[new ol.layer.Tile({source:new ol.source.OSM()}),vector],view:new ol.View({center:ol.proj.fromLonLat([76.95,8.52]),zoom:11})})
+const modify=new ol.interaction.Modify({features:selected}),snap=new ol.interaction.Snap({source})
+map.addInteraction(modify);map.addInteraction(snap);snap.setActive(false)
+$('snap').onclick=()=>{snap.setActive(!snap.getActive());$('snap').textContent=snap.getActive()?'Snap on':'Snap off'}
+let sql,db,current,road,table,geom,pk,crs,cols,features=[],api='',token='',admin=false,busy=false,historyList=[]
+const rows=(s,bind=[])=>db.exec({sql:s,bind,rowMode:'object',returnValue:'resultRows'})
+const decode=b=>wkb.readGeometry(b.slice(8+[0,32,48,48,64][(b[3]>>1)&7]))
+function open(bytes){
+ const d=new sql.oo1.DB(),c=sql.capi
+ if(bytes[18]===2||bytes[19]===2)throw Error('Close QGIS and export a standalone GeoPackage without WAL mode.')
+ const rc=c.sqlite3_deserialize(d.pointer,'main',sql.wasm.allocFromTypedArray(bytes),bytes.length,bytes.length,c.SQLITE_DESERIALIZE_FREEONCLOSE|c.SQLITE_DESERIALIZE_RESIZEABLE)
+ if(rc)throw Error('Cannot read GeoPackage')
+ d.exec('PRAGMA foreign_keys=ON')
+ for(const [i,n] of ['MinX','MinY','MaxX','MaxY'].entries())d.createFunction('ST_'+n,(_,b)=>b?decode(b).getExtent()[i]:null)
+ d.createFunction('ST_IsEmpty',(_,b)=>!b||b[3]&16?1:0)
+ return d
+}
+function layers(d){
+ const a=d.selectArrays("SELECT table_name,column_name,srs_id FROM gpkg_geometry_columns WHERE upper(geometry_type_name) IN ('LINESTRING','MULTILINESTRING','GEOMETRY')")
+ if(!a.length)throw Error('No line layer found')
+ return a
+}
+function button(parent,text,fn,active=false){
+ const b=document.createElement('button');b.textContent=text;b.onclick=guard(fn);if(active)b.className='active';$(parent).append(b)
+}
+function render(){
+ $('sections').replaceChildren()
+ for(const x of items.values())button('sections',x.name+' · '+(x.dirty?'Unsaved':x.state),()=>activate(x),x===current)
+ $('info').textContent=(api?admin?'KHRI admin':'Section editor':'Local only')+' · '+items.size+' sections'
+ const lock=!current||busy||current.state==='Complete'
+ for(const id of ['save','finish','undo','reset'])$(id).disabled=lock
+ $('finish').disabled=busy||!current||(lock&&!admin&&!!api)
+ $('finish').textContent=current?.state==='Complete'?'Reopen section':'Mark complete'
+ $('download').disabled=!current||busy
+ $('link').hidden=!admin||!current
+ $('refresh').hidden=!admin
+ $('upload').hidden=!!api&&!admin
+ modify.setActive(!lock)
+ for(const el of $('form').children)el.lastChild.disabled=lock
+}
+function dirty(){current.dirty=true;render()}
+function snapshot(){if(db&&current)current.bytes=sql.capi.sqlite3_js_db_export(db.pointer)}
+async function activate(x){
+ if(busy)return
+ if(x===current)return
+ snapshot()
+ if(api&&!x.bytes){
+ busy=true;render();try{
+ const r=await request('/'+x.id);x.bytes=new Uint8Array(await r.arrayBuffer());x.rev=+r.headers.get('X-Version');x.state=r.headers.get('X-State')
+ }finally{busy=false;render()}
+ }
+ const d=open(x.bytes),ls=layers(d)
+ db?.close();db=d;current=x;x.layers=ls
+ $('layers').replaceChildren(...ls.map(([n],i)=>new Option(n,i)));$('layers').hidden=ls.length<2
+ render();loadLayer(0)
+}
+function loadLayer(i){
+ selected.clear();source.clear();road=null;features=[];$('details').hidden=true;$('form').replaceChildren();$('search').value='';list()
+ let sr;[table,geom,sr]=current.layers[i];crs='EPSG:'+sr
+ if(!ol.proj.get(crs))throw Error('Unsupported CRS '+crs)
+ cols=rows('pragma table_info('+quote(table)+')');pk=cols.find(c=>c.pk)?.name
+ if(!pk)throw Error('Missing feature ID')
+ for(const r of rows('SELECT * FROM '+quote(table))){
+ if(!r[geom]||r[geom][3]&16)continue
+ const g=decode(r[geom]);if(!['LineString','MultiLineString'].includes(g.getType()))continue
+ if(g.getLayout()!=='XY')throw Error('Export a 2D line layer first')
+ const f=new ol.Feature(g.transform(crs,'EPSG:3857'));f.row=r;f.initial=f.getGeometry().clone();f.original={...r};features.push(f)
+ }
+ source.addFeatures(features);list();fit();note(crs+' · Select a road on the map or in the list.')
+}
+$('layers').onchange=guard(()=>loadLayer(+$('layers').value))
+function list(){
+ $('roads').replaceChildren();$('count').textContent=features.length+' roads'
+ for(const f of features){
+ const k=Object.keys(f.row).find(k=>/^(road[ _]?name|name|name_of_road)$/i.test(k))
+ const label='#'+f.row[pk]+'  '+(f.row[k]||'Road')
+ if(label.toLowerCase().includes($('search').value.toLowerCase()))button('roads',label,()=>choose(f,true),road===f)
+ }
+}
+$('search').oninput=list
+function fit(ext=source.getExtent()){if(!ol.extent.isEmpty(ext))map.getView().fit(ext,{padding:[55,35,35,35],maxZoom:19})}
+$('fit').onclick=()=>fit()
+map.on('singleclick',e=>{const f=map.forEachFeatureAtPixel(e.pixel,f=>f,{layerFilter:l=>l===vector,hitTolerance:6});if(f&&f!==road)choose(f)})
+function measure(){return ol.sphere.getLength(road.getGeometry())/1000}
+function choose(f,zoom=false){
+ selected.clear();selected.push(f);road=f;vector.changed();historyList=[];if(zoom)fit(f.getGeometry().getExtent())
+ $('details').hidden=false;$('form').replaceChildren();list()
+ note('Road #'+f.row[pk]+' · '+table)
+ $('lengthText').textContent=measure().toFixed(3)+' km · map length'
+ for(const c of cols){
+ const k=c.name,v=f.row[k];if(c.pk||k===geom||v instanceof Uint8Array||/blob/i.test(c.type))continue
+ const label=document.createElement('label'),el=document.createElement('textarea');el.rows=1;label.textContent=k;el.value=v??'';el.placeholder=v===null?'NULL':''
+ el.onchange=guard(()=>{try{
+ const a=el.value
+ if(a!==''&&/INT|REAL|FLOAT|DOUBLE|NUMERIC/i.test(c.type)&&(!Number.isFinite(+a)||(/INT/i.test(c.type)&&!Number.isSafeInteger(+a))))throw Error('Invalid numeric value for '+k)
+ update({[k]:a===''&&!c.notnull?null:a});list()
+ }catch(e){el.value=f.row[k]??'';throw e}})
+ label.append(el);$('form').append(label)
+ }
+ render()
+}
+function update(changes){
+ if(current.state==='Complete'||busy)throw Error('Section locked')
+ const keys=Object.keys(changes)
+ db.transaction(()=>{
+ rows('UPDATE '+quote(table)+' SET '+keys.map(k=>quote(k)+'=?').join(',')+' WHERE '+quote(pk)+'=?',[...Object.values(changes),road.row[pk]])
+ if(db.changes()!==1)throw Error('Update failed')
+ rows("UPDATE gpkg_contents SET last_change=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE table_name=?",[table])
+ if(geom in changes){
+ const e=ol.extent.createEmpty()
+ for(const f of features)ol.extent.extend(e,f.getGeometry().clone().transform('EPSG:3857',crs).getExtent())
+ rows('UPDATE gpkg_contents SET min_x=?,min_y=?,max_x=?,max_y=? WHERE table_name=?',[...e,table])
+ }
+ })
+ Object.assign(road.row,changes);dirty();note('Changes applied. Save a draft or download.')
+}
+function shape(previous){
+ try{
+ const g=road.getGeometry().clone().transform('EPSG:3857',crs)
+ if(!measure()||!g.getExtent().every(Number.isFinite))throw Error('Invalid line')
+ const raw=new Uint8Array(wkb.writeGeometry(g)),b=new Uint8Array(8+raw.length)
+ b.set(road.row[geom].slice(0,8));b[3]&=1;b.set(raw,8)
+ update({[geom]:b});$('lengthText').textContent=measure().toFixed(3)+' km · map length'
+ note('Alignment changed. Check any stored length fields before saving.')
+ }catch(e){road.setGeometry(previous);throw e}
+}
+modify.on('modifystart',()=>historyList.push(road.getGeometry().clone()))
+modify.on('modifyend',guard(()=>shape(historyList.at(-1))))
+$('undo').onclick=guard(()=>{if(road&&historyList.length){const g=road.getGeometry();road.setGeometry(historyList.pop());shape(g)}})
+$('reset').onclick=guard(()=>{if(!road)return;const g=road.getGeometry();road.setGeometry(road.initial.clone());try{update(Object.fromEntries(Object.entries(road.original).filter(([k])=>k!==pk)));choose(road)}catch(e){road.setGeometry(g);throw e}})
+async function request(path,body){
+ const r=await fetch(api+'/sections'+path,{method:body?'POST':'GET',headers:{Authorization:'Bearer '+token},body,cache:'no-store'})
+ if(!r.ok)throw Error((await r.text()).slice(0,200)||'Server error')
+ return r
+}
+$('files').onchange=guard(async e=>{
+ if(busy)return;const files=[...e.target.files];e.target.value=''
+ for(const file of files){
+ const name=file.name.replace(/\.gpkg$/i,'')
+ if([...items.values()].some(x=>x.name===name))throw Error('Section already exists: '+name)
+ const bytes=new Uint8Array(await file.arrayBuffer()),d=open(bytes);layers(d);d.close()
+ const x=api?await (await request('?name='+encodeURIComponent(name),bytes)).json():{id:name,name,state:'New'}
+ x.bytes=bytes;items.set(x.id,x);render();await activate(x)
+ }
+})
+async function save(state){
+ if(busy)return
+ snapshot();busy=true;render()
+ try{
+ if(api){
+ const r=await request('/'+current.id+'?rev='+current.rev+'&state='+state,current.bytes)
+ current.rev=(await r.json()).rev
+ }
+ current.state=state;current.dirty=false;current.local=!api
+ note(state+(api?' · Saved to server':' · In this tab only. Download before closing.'))
+ }finally{busy=false;render()}
+}
+$('save').onclick=guard(()=>save('Draft'))
+$('finish').onclick=guard(()=>current.state==='Complete'?save('Draft'):confirm('Mark the entire section complete, including all layers?')&&save('Complete'))
+$('download').onclick=guard(()=>{
+ snapshot();const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([current.bytes]));a.download=current.name+'_'+(current.dirty?'Draft':current.state)+'.gpkg';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)
+})
+const pending=()=>[...items.values()].some(x=>x.dirty||x.local)
+window.onbeforeunload=e=>{if(pending()){e.preventDefault();e.returnValue=''}}
+async function refresh(){
+ if(busy||pending()&&!confirm('Discard unsaved changes?'))throw Error('Connection cancelled')
+ const result=await (await request('')).json()
+ admin=result.admin;items.clear();current=road=null;db?.close();db=null;features=[];source.clear();selected.clear();list();$('details').hidden=true;$('layers').hidden=true
+ for(const x of result.items)items.set(x.id,x)
+ $('help').textContent='Save drafts to sync. Only KHRI can reopen completed sections.'
+ $('connect').textContent='Disconnect';render();note('Connected. Select a section.')
+ if(items.size===1)await activate(result.items[0])
+}
+$('refresh').onclick=guard(refresh)
+$('connect').onclick=()=>api?location.reload():$('login').showModal()
+$('login').onsubmit=guard(async e=>{
+ e.preventDefault();const u=new URL($('url').value)
+ if(u.protocol!=='https:'&&u.hostname!=='localhost')throw Error('HTTPS required')
+ api=u.origin;token=$('key').value;$('login').close()
+ try{await refresh()}catch(e){if($('connect').textContent!=='Disconnect'){api=token=''}throw e}
+})
+$('link').onclick=guard(async()=>{await navigator.clipboard.writeText(location.href.split('#')[0]+'#'+new URLSearchParams({server:api,key:current.key}));note('Private edit link copied. Share only with this section.')})
+$('files').disabled=true
+guard(async()=>{
+ sql=await sqlite3InitModule();render();$('files').disabled=false
+ const p=new URLSearchParams(location.hash.slice(1))
+ if(p.has('server')){
+ $('url').value=p.get('server');$('key').value=p.get('key')||'';history.replaceState(null,'',location.pathname);$('login').showModal()
+ }
+})()
+</script></html>
