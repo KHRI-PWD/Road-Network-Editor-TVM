@@ -293,7 +293,7 @@ $('insert').onsubmit=e=>{
  if(busy||current.state==='Complete')throw Error('Section locked')
  const fields=Object.create(null)
  for(const el of $('attrs').querySelectorAll('input'))if(el.value.trim())fields[el.dataset.field]=el.type==='number'?Number(el.value):el.value.trim()
- if(!fields.road_name_ce&&!fields.road_name_proposed&&!fields.road_name&&!fields.name)throw Error('Enter a road name or proposed name.')
+ if(!roadNames(fields).length)throw Error('Enter a road name or proposed name.')
  const raw=new Uint8Array(wkb.writeGeometry(draftLine)),b=new Uint8Array(8+raw.length)
  b.set([71,80,0,1]);new DataView(b.buffer).setInt32(4,Number(crs.split(':')[1]),true);b.set(raw,8);fields[geom]=b
  const keys=Object.keys(fields),ext=draftLine.getExtent(),pre=checkpoint();let id
@@ -627,13 +627,18 @@ function loadLayer(i){
 }
 $('layers').onchange=guard(()=>loadLayer(+$('layers').value))
 function fieldLabel(k){
- const known={road_name_ce:'Road name (CE)',road_name_proposed:'Proposed road name',price_asset_id:'PRICE asset ID',sh_no:'SH number',sl_no:'Serial number',no_of_stretches:'Number of stretches',stretch_no:'Stretch number',core_road:'Core road',crn_pct:'CRN (%)'}
+ const known={ce_name:'Road name (CE)',proposed_name:'Proposed road name',road_name_ce:'Road name (CE)',road_name_proposed:'Proposed road name',price_asset_id:'PRICE asset ID',sh_no:'SH number',sl_no:'Serial number',no_of_stretches:'Number of stretches',stretch_no:'Stretch number',core_road:'Core road',crn_pct:'CRN (%)'}
  return known[k]||k.replace(/_(km|m)$/i,' ($1)').replace(/_/g,' ').replace(/^./,x=>x.toUpperCase())
 }
-function roadName(row){
- const k=Object.keys(row).find(k=>/^(road[ _]?name|name|name_of_road)$/i.test(k))
- return [row.road_name_ce,row.road_name_proposed,row[k]].map(v=>String(v??'').trim()).find(v=>v&&!/^(null|n\/a|-)$/i.test(v))||'Unnamed road'
+function roadNames(row){
+ const keys=['road_name_ce','ce_name','road_name_proposed','proposed_name','road_name','name','name_of_road']
+ const values=keys.map(k=>row[k])
+ for(const k of Object.keys(row)){
+ if(!keys.includes(k)&&/^(road[ _]?name([ _](ce|proposed))?|(ce|proposed)[ _]name|name|name_of_road)$/i.test(k))values.push(row[k])
+ }
+ return values.map(v=>String(v??'').trim()).filter(v=>v&&!/^(null|n\/a|-|unnamed road)$/i.test(v))
 }
+function roadName(row){return roadNames(row)[0]||'Unnamed road'}
 function showName(){
  const name=road?roadName(road.row):''
  $('roadTitle').hidden=!road
@@ -644,7 +649,7 @@ function list(){
  $('roads').replaceChildren();$('count').textContent=features.length+' roads'
  for(const f of features){
  const label='#'+f.row[pk]+'  '+roadName(f.row)
- if([label,f.row.road_name_proposed,f.row.price_asset_id,f.row.start_junction,f.row.end_junction].join(' ').toLowerCase().includes($('search').value.toLowerCase()))button('roads',label,()=>choose(f,true),road===f)
+ if([label,...roadNames(f.row),f.row.price_asset_id,f.row.start_junction,f.row.end_junction].join(' ').toLowerCase().includes($('search').value.toLowerCase()))button('roads',label,()=>choose(f,true),road===f)
  }
 }
 $('search').oninput=list
