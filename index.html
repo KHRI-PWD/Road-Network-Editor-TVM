@@ -3,17 +3,17 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ol@10.6.1/ol.css">
 <style>
 *{box-sizing:border-box}body{margin:0;color:#173554;font:14px/1.45 system-ui;background:#edf3f6}header,nav{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 18px;background:#11304c;color:white}header strong{color:#70e4c6;letter-spacing:2px;border-right:1px solid #567085;padding-right:14px}header b{font-size:18px}header span{margin-left:auto}nav{background:white;color:inherit;border-bottom:1px solid #cedae2}main{display:grid;grid-template-columns:260px 1fr 300px;height:calc(100dvh - 126px);min-height:510px}aside{background:white;padding:16px;overflow:auto}h3{font-size:12px;letter-spacing:1.5px;text-transform:uppercase;color:#50708a;margin:0 0 12px}button,input,select,textarea,.btn{font:inherit;color:inherit;background:white;border:1px solid #ccd9e2;padding:8px 11px;border-radius:7px;max-width:100%}button,.btn{cursor:pointer;font-weight:600}button:hover,.active{background:#e1f5f2;color:#006554}.primary,.btn{background:#007668;color:white;border-color:#007668}.primary:hover{background:#00584d;color:white}button:disabled{opacity:.5;cursor:default}aside input,textarea,aside select,#roads button,#sections button{display:block;width:100%;text-align:left;margin:5px 0 10px;overflow-wrap:anywhere}p,small,label{color:#51687c;font-size:13px}.btn{color:white}hr{border:0;border-top:1px solid #dae3e9;margin:18px 0}#map{min-width:0;position:relative}#tools{position:absolute;z-index:3;right:10px;top:10px;box-shadow:0 3px 16px #1233}#note{background:#e0f4ef;padding:10px;color:#005c55;border-radius:6px;margin-bottom:12px;overflow-wrap:anywhere}#form{margin-top:12px}#info{color:#84efda}dialog{border:none;border-radius:12px;width:380px}dialog input{width:100%;margin-bottom:12px}dialog::backdrop{background:#0b223b88}@media(max-width:850px){main{display:flex;flex-direction:column;height:auto}#map{height:54vh;order:-1}#roads,#sections{max-height:175px;overflow:auto}header span{margin:0}nav{padding:8px}aside{overflow:visible}}
-#tools{max-width:calc(100% - 60px);background:white;border-radius:7px;padding:3px}#map{background:#f6f4ed}#mapStatus:empty{display:none}.toggles label{display:block;padding:4px}.toggles input[type=checkbox]{display:inline;width:auto;margin:0;accent-color:#007668}#newroad{width:min(680px,95vw)}#attrs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}#insert footer{position:sticky;bottom:0;background:white;padding:12px 0}#issue{color:#b42318}#mapStatus{display:block}#operations{display:flex;gap:5px;margin-bottom:10px}#operations button{flex:1}#compare{width:min(850px,96vw);color:#173554}#compare h2{margin:0}#compare table{border-collapse:collapse;table-layout:fixed;width:100%;font-size:13px}#compare td,#compare th{padding:7px;overflow-wrap:anywhere;text-align:left;border:1px solid #d9e2ea}#compare th{position:sticky;top:0;color:white;background:#173554}#compare .scroll{max-height:50vh;overflow:auto}.different{background:#fff3da}#compare footer{margin-top:12px;text-align:right}#step{position:absolute;bottom:30px;left:5%;width:90%;border-radius:10px;padding:12px;background:#fffffffa;z-index:5;box-shadow:0 2px 16px #17355433}#step div{margin-top:6px}#applyCut{background:#b31a32;color:white}#map .ol-viewport{z-index:0}</style>
+#tools{max-width:calc(100% - 60px);background:white;border-radius:7px;padding:3px}#map{background:#f6f4ed}#mapStatus:empty{display:none}.toggles label{display:block;padding:4px}.toggles input[type=checkbox]{display:inline;width:auto;margin:0;accent-color:#007668}#newroad{width:min(680px,95vw)}#attrs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}#insert footer{position:sticky;bottom:0;background:white;padding:12px 0}#issue{color:#b42318}#mapStatus{display:block}#operations{display:flex;gap:5px;margin-bottom:10px}#operations button{flex:1}#compare{width:min(850px,96vw);color:#173554}#compare h2{margin:0}#compare table{border-collapse:collapse;table-layout:fixed;width:100%;font-size:13px}#compare td,#compare th{padding:7px;overflow-wrap:anywhere;text-align:left;border:1px solid #d9e2ea}#compare th{position:sticky;top:0;color:white;background:#173554}#compare .scroll{max-height:50vh;overflow:auto}.different{background:#fff3da}#compare footer{margin-top:12px;text-align:right}#step{position:absolute;bottom:30px;left:5%;width:90%;border-radius:10px;padding:12px;background:#fffffffa;z-index:5;box-shadow:0 2px 16px #17355433}#step div{margin-top:6px}#applyCut{background:#b31a32;color:white}#map .ol-viewport{z-index:0}#snap[aria-pressed=true]{background:#dcf7ea;color:#00634c;border-color:#49ae91}.snapMark{pointer-events:none;width:17px;height:17px;border:3px solid #00ffc3;box-shadow:0 0 0 2px #083c45,0 0 0 4px white;border-radius:50%}.snapMark:after{content:attr(data-label);color:white;background:#073f43;border-radius:5px;padding:3px 7px;position:absolute;left:19px;bottom:16px;font:600 12px system-ui;white-space:nowrap}</style>
 <header><strong>KHRI</strong><b>Road Network Editor</b> Thiruvananthapuram &amp; Kollam <span id="info">Loading GIS…</span></header>
 <nav><label class="btn" id="upload">＋ Upload sections<input hidden id="files" type="file" accept=".gpkg,.zip" multiple></label>
 <a href="https://github.com/KHRI-PWD/Road-Network-Editor-TVM/blob/main/SETUP.md" target="_blank" rel="noopener noreferrer">Guide</a><button id="connect">Shared workspace</button><button id="refresh" hidden>Refresh sections</button><button id="link" hidden>Copy section link</button>
 <button id="save" disabled>Save draft</button><button class="primary" id="finish" disabled>Mark complete</button><button id="download" disabled>↓ GeoPackage</button><button id="bulk">↓ Completed ZIP</button></nav>
 <main><aside><h3>Layers</h3><div class="toggles"><label><input type="checkbox" id="baseOn" checked> Basemap</label><label><input type="checkbox" id="labels" checked> OpenFreeMap labels</label><label><input type="checkbox" id="showTif" disabled> Local survey image</label><input type="file" id="tif" accept=".tif,.tiff" title="Open local GeoTIFF"><div id="checks"></div></div><hr><h3>Sections</h3><div id="sections"></div><hr><h3 id="count">Roads</h3><select id="layers" hidden></select><input id="search" placeholder="Find road or ID"><div id="roads"></div></aside>
-<div id="map"><div id="tools"><select id="base" aria-label="Basemap"><option value="hybrid">Satellite hybrid · 2024</option><option value="free">OpenFreeMap</option><option value="osm">OpenStreetMap</option><option value="none">Roads only</option></select> <button id="retry">Retry</button> <small id="mapStatus" role="status"></small> <button id="draw" class="primary" disabled>＋ Add road</button> <button hidden id="backPoint">Undo point</button> <button id="fit">Fit section</button> <button id="snap">Snap off</button></div>
+<div id="map"><div id="tools"><select id="base" aria-label="Basemap"><option value="hybrid">Satellite hybrid · 2024</option><option value="free">OpenFreeMap</option><option value="osm">OpenStreetMap</option><option value="none">Roads only</option></select> <button id="retry">Retry</button> <small id="mapStatus" role="status"></small> <button id="draw" class="primary" disabled>＋ Add road</button> <button hidden id="backPoint">Undo point</button> <button id="fit">Fit section</button> <button id="snap" aria-pressed="true" title="Snap to visible road ends, points, vertices and edges">Snap on</button></div>
 <div id="step" hidden><strong id="prompt"></strong><div><button id="reversePoint">Undo point</button><button id="trimStart">Trim to start</button><button id="trimEnd">Trim to end</button><button id="applyCut">Delete red portion</button> <button id="stopEdit">Cancel</button></div></div></div>
 <dialog id="compare"><h2>Merge two roads</h2><p id="joinInfo"></p><div class="scroll"><table><thead><tr><th>Attribute</th><th>Selected road</th><th>Second road</th></tr></thead><tbody id="records"></tbody></table></div><footer><button id="stopMerge">Cancel</button> <button class="primary" id="keepA"></button> <button class="primary" id="keepB"></button></footer></dialog>
 <aside><button id="undo" disabled>↶ Undo edit</button><h3 style="margin-top:14px">Road attributes</h3><div id="note" role="status">Choose a section .gpkg or a ZIP of sections. The filename identifies the section.</div>
-<div id="details" hidden><b id="lengthText"></b><p>Drag a vertex to move it. Drag a segment to add a vertex. Alt-click a vertex to remove it.</p>
+<div id="details" hidden><b id="lengthText"></b><p>Drag a vertex to move it. Drag a segment to add a vertex. Alt-click a vertex to remove it. For a continuous merge, snap to the Endpoint marker.</p>
 <div id="operations"><button id="extend">Extend</button><button id="cut">Cut</button><button id="merge">Merge</button></div> <button id="reset">Reset road</button><div id="form"></div></div>
 <p id="help">Local drafts stay in this tab. Download your work before closing. Open your private KHRI link for online editing.</p></aside></main>
 <dialog id="login"><form method="dialog"><h2>Shared workspace</h2><label><input id="url" type="hidden" value="https://khri-road-sections.itzarunrnath.chatgpt.site"></label><label>Admin or section key<input type="password" id="key" required></label><button class="primary">Connect</button> <button type="button" onclick="this.closest('dialog').close()">Cancel</button></form></dialog>
@@ -83,9 +83,72 @@ async function basemap(mode,tried=[]){
 }
 $('base').onchange=e=>{$('baseOn').checked=true;basemap(e.target.value)}
 $('retry').onclick=()=>{$('baseOn').checked=true;basemap($('base').value==='none'?'free':$('base').value)}
-const modify=new ol.interaction.Modify({features:selected}),snap=new ol.interaction.Snap({source})
-map.addInteraction(modify);map.addInteraction(snap);snap.setActive(false)
-$('snap').onclick=()=>{snap.setActive(!snap.getActive());$('snap').textContent=snap.getActive()?'Snap on':'Snap off'}
+const modify=new ol.interaction.Modify({features:selected})
+const snapMark=document.createElement('div')
+snapMark.className='snapMark'
+const indicator=new ol.Overlay({element:snapMark,positioning:'center-center',stopEvent:false})
+map.addOverlay(indicator)
+function clearSnap(){indicator.setPosition(undefined)}
+function targetNear(p,skip){
+ const resolution=map.getView().getResolution(),r=12*resolution
+ const extent=[p[0]-r,p[1]-r,p[0]+r,p[1]+r]
+ let best
+ function offer(q,label,rank,pixels){
+  const d=Math.hypot(p[0]-q[0],p[1]-q[1])/resolution
+  if(d<=pixels&&(!best||rank<best.rank||rank===best.rank&&d<best.d))best={q:q.slice(0,2),label,rank,d}
+ }
+ for(const layer of [vector,...overlays]){
+  if(!layer.getVisible())continue
+  const editable=layer===vector
+  for(const f of layer.getSource().getFeaturesInExtent(extent)){
+   if(f===skip)continue
+   const g=f.getGeometry(),type=g.getType()
+   if(type==='Point'||type==='MultiPoint'){
+    offer(g.getClosestPoint(p),'Point',1,9);continue
+   }
+   if(type!=='LineString'&&type!=='MultiLineString')continue
+   const flat=g.getFlatCoordinates(),stride=g.getStride()
+   let start=0
+   for(const end of type==='MultiLineString'?g.getEnds():[flat.length]){
+    for(let j=start;j<end;j+=stride){
+     if(Math.abs(flat[j]-p[0])>r||Math.abs(flat[j+1]-p[1])>r)continue
+     const tip=j===start||j===end-stride
+     offer([flat[j],flat[j+1]],tip?'Endpoint':'Vertex',tip?(editable?0:1):2,tip?12:9)
+    }
+    start=end
+   }
+   if(!best||best.rank===3)offer(g.getClosestPoint(p),'Edge',3,8)
+  }
+ }
+ return best
+}
+function snapEvent(e){
+ const drag=e.type==='pointerdrag'&&modify.getActive()&&road
+ const sketch=drawing||action?.pen
+ if(!current||busy||current.state==='Complete'||!vector.getVisible()||
+    (!sketch&&!drag)||!['pointerdown','pointermove','pointerdrag','pointerup'].includes(e.type)){
+  if(e.type!=='click'&&e.type!=='singleclick')clearSnap()
+  return true
+ }
+ const target=targetNear(e.coordinate,drag?road:null)
+ if(!target){clearSnap();return true}
+ e.coordinate=target.q
+ e.pixel=map.getPixelFromCoordinate(target.q)
+ snapMark.dataset.label=target.label
+ indicator.setPosition(target.q)
+ return true
+}
+const snap=new ol.interaction.Interaction({handleEvent:snapEvent})
+map.addInteraction(modify);map.addInteraction(snap)
+snap.setActive(true)
+map.getViewport().addEventListener('pointerleave',clearSnap)
+$('snap').onclick=()=>{
+ const on=!snap.getActive()
+ snap.setActive(on);clearSnap()
+ $('snap').textContent=on?'Snap on':'Snap off'
+ $('snap').setAttribute('aria-pressed',String(on))
+}
+
 let sql,db,current,road,table,geom,pk,crs,cols,features=[],api='',token='',admin=false,busy=false,historyList=[]
 const rows=(s,bind=[])=>db.exec({sql:s,bind,rowMode:'object',returnValue:'resultRows'})
 const decode=b=>wkb.readGeometry(b.slice(8+[0,32,48,48,64][(b[3]>>1)&7]))
@@ -129,7 +192,7 @@ $('showTif').onchange=e=>tif?.setVisible(e.target.checked)
 $('labels').onchange=()=>free.changed()
 $('baseOn').onchange=()=>basemap($('baseOn').checked?$('base').value:'none')
 vector.setZIndex(10)
-function clearLayers(){
+function clearLayers(){clearSnap();
  for(const l of overlays)map.removeLayer(l)
  overlays=[];$('checks').replaceChildren()
 }
@@ -149,11 +212,11 @@ function showLayers(){
  overlays.push(l);map.addLayer(l)
  }
  const c=document.createElement('input'),label=document.createElement('label');c.type='checkbox';c.checked=true
- c.onchange=()=>{l.setVisible(c.checked);if(l===vector){if(!c.checked){if(action)endTool();cancelDraw()};render()}}
+ c.onchange=()=>{clearSnap();l.setVisible(c.checked);if(l===vector){if(!c.checked){if(action)endTool();cancelDraw()};render()}}
  label.append(c,' '+n+(l===vector?' · editing':''));$('checks').append(label)
  }
 }
-function cancelDraw(){
+function cancelDraw(){clearSnap();
  if(drawing){map.removeInteraction(drawing);drawing=null}
  $('draw').textContent='＋ Add road';$('backPoint').hidden=true;render()
 }
@@ -254,7 +317,7 @@ function showHint(g,color='#008367'){
  f.setStyle(new ol.style.Style({image:new ol.style.Circle({radius:7,fill:new ol.style.Fill({color}),stroke:new ol.style.Stroke({color:'#fff',width:2})}),stroke:new ol.style.Stroke({color,width:7})}))
  hints.addFeature(f)
 }
-function endTool(){
+function endTool(){clearSnap();
  if(action?.pen)map.removeInteraction(action.pen)
  action=null;hints.clear()
  if($('compare').open)$('compare').close()
@@ -535,7 +598,7 @@ function shape(previous,drop){
  }catch(e){road.setGeometry(previous);throw e}
 }
 modify.on('modifystart',()=>previousShape=road.getGeometry().clone())
-modify.on('modifyend',guard(()=>shape(previousShape)))
+modify.on('modifyend',guard(()=>{clearSnap();shape(previousShape)}))
 $('reset').onclick=guard(()=>{if(!road)return;const g=road.getGeometry();road.setGeometry(road.initial.clone());try{update(Object.fromEntries(Object.entries(road.original).filter(([k])=>k!==pk)));choose(road)}catch(e){road.setGeometry(g);throw e}})
 const sharedHost='https://khri-road-sections.itzarunrnath.chatgpt.site'
 const portal='https://khri-pwd.github.io/Road-Network-Editor-TVM/'
