@@ -1,15 +1,15 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Road Network Editor · KHRI</title>
+<meta name="referrer" content="strict-origin-when-cross-origin"><title>Road Network Editor · KHRI</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ol@10.6.1/ol.css">
 <style>
 *{box-sizing:border-box}body{margin:0;color:#173554;font:14px/1.45 system-ui;background:#edf3f6}header,nav{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 18px;background:#11304c;color:white}header strong{color:#70e4c6;letter-spacing:2px;border-right:1px solid #567085;padding-right:14px}header b{font-size:18px}header span{margin-left:auto}nav{background:white;color:inherit;border-bottom:1px solid #cedae2}main{display:grid;grid-template-columns:260px 1fr 300px;height:calc(100dvh - 126px);min-height:510px}aside{background:white;padding:16px;overflow:auto}h3{font-size:12px;letter-spacing:1.5px;text-transform:uppercase;color:#50708a;margin:0 0 12px}button,input,select,textarea,.btn{font:inherit;color:inherit;background:white;border:1px solid #ccd9e2;padding:8px 11px;border-radius:7px;max-width:100%}button,.btn{cursor:pointer;font-weight:600}button:hover,.active{background:#e1f5f2;color:#006554}.primary,.btn{background:#007668;color:white;border-color:#007668}.primary:hover{background:#00584d;color:white}button:disabled{opacity:.5;cursor:default}aside input,textarea,aside select,#roads button,#sections button{display:block;width:100%;text-align:left;margin:5px 0 10px;overflow-wrap:anywhere}p,small,label{color:#51687c;font-size:13px}.btn{color:white}hr{border:0;border-top:1px solid #dae3e9;margin:18px 0}#map{min-width:0;position:relative}#tools{position:absolute;z-index:3;right:10px;top:10px;box-shadow:0 3px 16px #1233}#note{background:#e0f4ef;padding:10px;color:#005c55;border-radius:6px;margin-bottom:12px;overflow-wrap:anywhere}#form{margin-top:12px}#info{color:#84efda}dialog{border:none;border-radius:12px;width:380px}dialog input{width:100%;margin-bottom:12px}dialog::backdrop{background:#0b223b88}@media(max-width:850px){main{display:flex;flex-direction:column;height:auto}#map{height:54vh;order:-1}#roads,#sections{max-height:175px;overflow:auto}header span{margin:0}nav{padding:8px}aside{overflow:visible}}
-</style>
+#tools{max-width:calc(100% - 60px);background:white;border-radius:7px;padding:3px}#map{background:#f6f4ed}#mapStatus:empty{display:none}</style>
 <header><strong>KHRI</strong><b>Road Network Editor</b> Thiruvananthapuram &amp; Kollam <span id="info">Loading GIS…</span></header>
 <nav><label class="btn" id="upload">＋ Upload sections<input hidden id="files" type="file" accept=".gpkg,.zip" multiple></label>
 <a href="https://github.com/KHRI-PWD/Road-Network-Editor-TVM/blob/main/SETUP.md" target="_blank" rel="noopener noreferrer">Guide</a><button id="connect">Shared workspace</button><button id="refresh" hidden>Refresh sections</button><button id="link" hidden>Copy section link</button>
 <button id="save" disabled>Save draft</button><button class="primary" id="finish" disabled>Mark complete</button><button id="download" disabled>↓ GeoPackage</button><button id="bulk">↓ Completed ZIP</button></nav>
 <main><aside><h3>Sections</h3><div id="sections"></div><hr><h3 id="count">Roads</h3><select id="layers" hidden></select><input id="search" placeholder="Find road or ID"><div id="roads"></div></aside>
-<div id="map"><div id="tools"><button id="fit">Fit section</button> <button id="snap">Snap off</button></div></div>
+<div id="map"><div id="tools"><select id="base" aria-label="Basemap"><option value="free">OpenFreeMap</option><option value="osm">OpenStreetMap</option><option value="none">Roads only</option></select> <button id="retry">Retry</button> <small id="mapStatus" role="status"></small> <button id="fit">Fit section</button> <button id="snap">Snap off</button></div></div>
 <aside><h3>Road attributes</h3><div id="note" role="status">Choose a section .gpkg or a ZIP of sections. The filename identifies the section.</div>
 <div id="details" hidden><b id="lengthText"></b><p>Drag a vertex to move it. Drag a segment to add a vertex. Alt-click a vertex to remove it.</p>
 <button id="undo">Undo shape</button> <button id="reset">Reset road</button><div id="form"></div></div>
@@ -29,7 +29,58 @@ ol.proj.proj4.register(proj4)
 const line=color=>new ol.style.Style({stroke:new ol.style.Stroke({color,width:4})})
 const blue=line('#1160bf'),orange=line('#f65e14')
 const vector=new ol.layer.Vector({source,style:f=>f===road?orange:blue})
-const map=new ol.Map({target:'map',layers:[new ol.layer.Tile({source:new ol.source.OSM()}),vector],view:new ol.View({center:ol.proj.fromLonLat([76.95,8.52]),zoom:11})})
+const osm=new ol.source.OSM({maxZoom:19}),streets=new ol.layer.Tile({source:osm,visible:false})
+const styles=new Map()
+function baseStyle(f,res){
+ const layer=f.get('layer'),cls=f.get('class'),label=f.get('name:en')||f.get('name')
+ const key=layer+'|'+cls+'|'+Math.floor(Math.log2(res))
+ if(layer==='place'||layer==='transportation_name'){
+ const street=layer==='transportation_name'
+ if(!label||(street?res>4:res>70&&!['city','town'].includes(cls)))return
+ return new ol.style.Style({text:new ol.style.Text({text:label,placement:street?'line':'point',font:street?'11px sans-serif':'bold 13px sans-serif',fill:new ol.style.Fill({color:'#394958'}),stroke:new ol.style.Stroke({color:'white',width:3})}),zIndex:street?7:8})
+ }
+ if(styles.has(key))return styles.get(key)
+ let style
+ if(layer==='transportation'||layer==='waterway'){
+ const major=['motorway','trunk','primary','secondary'].includes(cls)
+ style=new ol.style.Style({stroke:new ol.style.Stroke({color:layer==='waterway'?'#86c9e2':major?'#e5a452':'#a9b1b5',width:major?3:res<3?1.8:1}),zIndex:major?5:4})
+ }else{
+ const color=({water:'#a7d8ee',landcover:'#cde5c6',park:'#d1eac9',building:'#d5cfc7'})[layer]
+ if(color)style=new ol.style.Style({fill:new ol.style.Fill({color}),zIndex:layer==='water'?2:1})
+ }
+ styles.set(key,style);return style
+}
+const free=new ol.layer.VectorTile({style:baseStyle,declutter:true})
+const map=new ol.Map({target:'map',layers:[free,streets,vector],view:new ol.View({center:ol.proj.fromLonLat([76.95,8.52]),zoom:11})})
+let attempt=0
+async function basemap(mode,tried=[]){
+ const seq=++attempt,select=$('base'),msg=$('mapStatus')
+ select.value=mode;free.setVisible(mode==='free');streets.setVisible(mode==='osm')
+ msg.textContent=''
+ if(mode==='none')return
+ const failed=()=>{
+ if(seq!==attempt)return
+ const alt=mode==='free'?'osm':'free'
+ if(tried.includes(alt)){msg.textContent='Map unavailable · choose Retry';return}
+ basemap(alt,[mode]);msg.textContent='Switched basemap'
+ }
+ try{
+ if(mode==='free'&&!free.getSource()){
+ const response=await fetch('https://tiles.openfreemap.org/planet',{signal:AbortSignal.timeout(9000)})
+ const meta=await response.json()
+ if(seq!==attempt)return
+ free.setSource(new ol.source.VectorTile({format:new ol.format.MVT(),url:meta.tiles[0],maxZoom:14,attributions:'<a href="https://openfreemap.org/">OpenFreeMap</a> © OpenMapTiles · <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>'}))
+ }
+ const src=mode==='free'?free.getSource():osm
+ let errors=0
+ src.on('tileloaderror',()=>{if(++errors>=2)failed()})
+ src.on('tileloadend',()=>{errors=0;if(seq===attempt)msg.textContent=''})
+ src.refresh()
+ }catch{failed()}
+}
+$('base').onchange=e=>basemap(e.target.value)
+$('retry').onclick=()=>basemap($('base').value==='none'?'free':$('base').value)
+basemap('free')
 const modify=new ol.interaction.Modify({features:selected}),snap=new ol.interaction.Snap({source})
 map.addInteraction(modify);map.addInteraction(snap);snap.setActive(false)
 $('snap').onclick=()=>{snap.setActive(!snap.getActive());$('snap').textContent=snap.getActive()?'Snap on':'Snap off'}
