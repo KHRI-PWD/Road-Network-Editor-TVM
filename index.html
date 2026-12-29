@@ -3,17 +3,32 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ol@10.6.1/ol.css">
 <style>
 *{box-sizing:border-box}body{margin:0;color:#173554;font:14px/1.45 system-ui;background:#edf3f6}header,nav{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 18px;background:#11304c;color:white}header strong{color:#70e4c6;font-size:clamp(17px,2vw,24px);font-weight:800;line-height:1.2;border-right:1px solid #567085;padding-right:14px}header b{font-size:18px}header span{margin-left:auto}nav{background:white;color:inherit;border-bottom:1px solid #cedae2}main{display:grid;grid-template-columns:260px 1fr 300px;height:calc(100dvh - 126px);min-height:510px}aside{background:white;padding:16px;overflow:auto}h3{font-size:12px;letter-spacing:1.5px;text-transform:uppercase;color:#50708a;margin:0 0 12px}button,input,select,textarea,.btn{font:inherit;color:inherit;background:white;border:1px solid #ccd9e2;padding:8px 11px;border-radius:7px;max-width:100%}button,.btn{cursor:pointer;font-weight:600}button:hover,.active{background:#e1f5f2;color:#006554}.primary,.btn{background:#007668;color:white;border-color:#007668}.primary:hover{background:#00584d;color:white}button:disabled{opacity:.5;cursor:default}aside input,textarea,aside select,#roads button,#sections button{display:block;width:100%;text-align:left;margin:5px 0 10px;overflow-wrap:anywhere}p,small,label{color:#51687c;font-size:13px}.btn{color:white}hr{border:0;border-top:1px solid #dae3e9;margin:18px 0}#map{min-width:0;position:relative}#tools{position:absolute;z-index:3;right:10px;top:10px;box-shadow:0 3px 16px #1233}#note{background:#e0f4ef;padding:10px;color:#005c55;border-radius:6px;margin-bottom:12px;overflow-wrap:anywhere}#form{margin-top:12px}#info{color:#84efda}dialog{border:none;border-radius:12px;width:380px}dialog input{width:100%;margin-bottom:12px}dialog::backdrop{background:#0b223b88}@media(max-width:850px){main{display:flex;flex-direction:column;height:auto}#map{height:54vh;order:-1}#roads,#sections{max-height:175px;overflow:auto}header span{margin:0}nav{padding:8px}aside{overflow:visible}}
-#tools{max-width:calc(100% - 60px);background:white;border-radius:7px;padding:3px}#map{background:#f6f4ed}#mapStatus:empty{display:none}.toggles label{display:block;padding:4px}.toggles input[type=checkbox]{display:inline;width:auto;margin:0;accent-color:#007668}#newroad{width:min(680px,95vw)}#attrs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}#insert footer{position:sticky;bottom:0;background:white;padding:12px 0}#issue{color:#b42318}#mapStatus{display:block}#operations{display:flex;gap:5px;margin-bottom:10px}#operations button{flex:1}#compare{width:min(850px,96vw);color:#173554}#compare h2{margin:0}#compare table{border-collapse:collapse;table-layout:fixed;width:100%;font-size:13px}#compare td,#compare th{padding:7px;overflow-wrap:anywhere;text-align:left;border:1px solid #d9e2ea}#compare th{position:sticky;top:0;color:white;background:#173554}#compare .scroll{max-height:50vh;overflow:auto}.different{background:#fff3da}#compare footer{margin-top:12px;text-align:right}#step{position:absolute;bottom:30px;left:5%;width:90%;border-radius:10px;padding:12px;background:#fffffffa;z-index:5;box-shadow:0 2px 16px #17355433}#step div{margin-top:6px}#applyCut{background:#b31a32;color:white}#map .ol-viewport{z-index:0}#snap[aria-pressed=true]{background:#dcf7ea;color:#00634c;border-color:#49ae91}.snapMark{pointer-events:none;width:17px;height:17px;border:3px solid #00ffc3;box-shadow:0 0 0 2px #083c45,0 0 0 4px white;border-radius:50%}.snapMark:after{content:attr(data-label);color:white;background:#073f43;border-radius:5px;padding:3px 7px;position:absolute;left:19px;bottom:16px;font:600 12px system-ui;white-space:nowrap}#officerBox{background:#eef7f6;margin-top:12px;padding:12px;border-radius:9px}#officerBox input[readonly]{background:transparent;border:0;padding:0;font-weight:600;color:#163851}#officerStatus{display:block;margin-top:6px}#directionTools{display:flex;gap:5px;margin:8px 0}#directionTools button{padding:8px;flex:auto;font-size:13px}#direction{width:min(460px,95vw);color:#143650}#direction h2{margin-top:0}#pairOptions label{display:block;padding:10px;background:#eff6f6;margin:6px 0;overflow-wrap:anywhere}#pairOptions input{width:auto;margin:0 6px 0 0;accent-color:#007668}#direction footer{margin-top:18px;text-align:right}</style>
+#tools{max-width:calc(100% - 60px);background:white;border-radius:7px;padding:3px}#map{background:#f6f4ed}#mapStatus:empty{display:none}.toggles label{display:block;padding:4px}.toggles input[type=checkbox]{display:inline;width:auto;margin:0;accent-color:#007668}#newroad{width:min(680px,95vw)}#attrs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}#insert footer{position:sticky;bottom:0;background:white;padding:12px 0}#issue{color:#b42318}#mapStatus{display:block}#operations{display:flex;gap:5px;margin-bottom:10px}#operations button{flex:1}#compare{width:min(850px,96vw);color:#173554}#compare h2{margin:0}#compare table{border-collapse:collapse;table-layout:fixed;width:100%;font-size:13px}#compare td,#compare th{padding:7px;overflow-wrap:anywhere;text-align:left;border:1px solid #d9e2ea}#compare th{position:sticky;top:0;color:white;background:#173554}#compare .scroll{max-height:50vh;overflow:auto}.different{background:#fff3da}#compare footer{margin-top:12px;text-align:right}#step{position:absolute;bottom:30px;left:5%;width:90%;border-radius:10px;padding:12px;background:#fffffffa;z-index:5;box-shadow:0 2px 16px #17355433}#step div{margin-top:6px}#applyCut{background:#b31a32;color:white}#map .ol-viewport{z-index:0}#snap[aria-pressed=true]{background:#dcf7ea;color:#00634c;border-color:#49ae91}.snapMark{pointer-events:none;width:17px;height:17px;border:3px solid #00ffc3;box-shadow:0 0 0 2px #083c45,0 0 0 4px white;border-radius:50%}.snapMark:after{content:attr(data-label);color:white;background:#073f43;border-radius:5px;padding:3px 7px;position:absolute;left:19px;bottom:16px;font:600 12px system-ui;white-space:nowrap}#officerBox{background:#eef7f6;margin-top:12px;padding:12px;border-radius:9px}#officerBox input[readonly]{background:transparent;border:0;padding:0;font-weight:600;color:#163851}#officerStatus{display:block;margin-top:6px}#directionTools{display:flex;gap:5px;margin:8px 0}#directionTools button{padding:8px;flex:auto;font-size:13px}#direction{width:min(460px,95vw);color:#143650}#direction h2{margin-top:0}#pairOptions label{display:block;padding:10px;background:#eff6f6;margin:6px 0;overflow-wrap:anywhere}#pairOptions input{width:auto;margin:0 6px 0 0;accent-color:#007668}#direction footer{margin-top:18px;text-align:right}
+@media(min-width:1050px){main{grid-template-columns:245px 1fr clamp(340px,26vw,410px)}}
+#roadTitle{position:absolute;bottom:32px;left:50%;transform:translateX(-50%);z-index:2;pointer-events:none;background:#102f49;color:white;border-left:5px solid #48dec0;border-radius:9px;padding:10px 16px;box-shadow:0 3px 14px #102f4933;width:max-content;max-width:88%;font-size:17px;font-weight:700;line-height:1.35;overflow-wrap:anywhere}
+#roadTitle:not([hidden]){display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+#step:not([hidden])~#roadTitle{display:none}
+#recordName{position:sticky;top:-16px;z-index:1;background:#edf8f6;color:#073f40;padding:12px;border-bottom:2px solid #148577;font-size:19px;line-height:1.35;margin:0 0 12px;overflow-wrap:anywhere}
+#form label,#attrs label{display:block;color:#23465f;font-size:14px;font-weight:700;line-height:1.4;min-width:0;overflow-wrap:anywhere}
+#form textarea,#attrs input{width:100%;font:500 16px/1.45 system-ui;color:#102e44;background:#f8fbfd;border:1px solid #94adbf;padding:9px 10px;margin:5px 0 15px}
+#form textarea{field-sizing:content;min-height:45px;resize:vertical;white-space:pre-wrap;overflow-wrap:anywhere}
+#form textarea:focus,#attrs input:focus{outline:3px solid #a8e7dc;border-color:#007668;background:white}
+#form textarea:disabled{opacity:1;color:#31485a;background:#edf2f5}
+#form label:focus-within{color:#006557}
+#details summary{cursor:pointer;color:#006557;font-weight:600;margin-top:6px}
+#form{border-top:1px solid #cbdbe4;padding-top:14px}
+@media(max-width:600px){#attrs{grid-template-columns:1fr}#recordName{top:0}#roadTitle{font-size:15px}}
+</style>
 <header><strong>Kerala Highway Research Institute</strong><b>Road Network Editor</b> <span id="info">Loading GIS…</span></header>
 <nav><label class="btn" id="upload">＋ Upload sections<input hidden id="files" type="file" accept=".gpkg,.zip" multiple></label>
 <a href="https://github.com/KHRI-PWD/Road-Network-Editor/blob/main/SETUP.md" target="_blank" rel="noopener noreferrer">Guide</a><button id="connect">Shared workspace</button><button id="refresh" hidden>Refresh sections</button><button id="link" hidden>Copy section link</button>
 <button id="save" disabled>Save draft</button><button class="primary" id="finish" disabled>Mark complete</button><button id="download" disabled>↓ GeoPackage</button><button id="bulk">↓ Completed ZIP</button></nav>
 <main><aside><h3>Layers</h3><div class="toggles"><label><input type="checkbox" id="baseOn" checked> Basemap</label><label><input type="checkbox" id="labels" checked> OpenFreeMap labels</label><label title="First and last points in stored road direction"><input type="checkbox" id="roadEnds" checked> Selected road · <b style="color:#006230">● Start</b> <b style="color:#af1021">● End</b></label><label><input type="checkbox" id="showTif" disabled> Local survey image</label><input type="file" id="tif" accept=".tif,.tiff" title="Open local GeoTIFF"><div id="checks"></div></div><hr><h3>Sections</h3><div id="sections"></div><hr><h3 id="count">Roads</h3><select id="layers" hidden></select><input id="search" placeholder="Find road or ID"><div id="roads"></div></aside>
 <div id="map"><div id="tools"><select id="base" aria-label="Basemap"><option value="hybrid">Satellite hybrid · 2024</option><option value="free">OpenFreeMap</option><option value="osm" selected>OpenStreetMap</option><option value="none">Roads only</option></select> <button id="retry">Retry</button> <small id="mapStatus" role="status"></small> <button id="draw" class="primary" disabled>＋ Add road</button> <button hidden id="backPoint">Undo point</button> <button id="fit">Fit section</button> <button id="snap" aria-pressed="true" title="Snap to visible road ends, points, vertices and edges">Snap on</button></div>
-<div id="step" hidden><strong id="prompt"></strong><div><button id="reversePoint">Undo point</button><button id="trimStart">Trim to start</button><button id="trimEnd">Trim to end</button><button id="applyCut">Delete red portion</button> <button id="stopEdit">Cancel</button></div></div></div>
+<div id="step" hidden><strong id="prompt"></strong><div><button id="reversePoint">Undo point</button><button id="trimStart">Trim to start</button><button id="trimEnd">Trim to end</button><button id="applyCut">Delete red portion</button> <button id="stopEdit">Cancel</button></div></div><div id="roadTitle" hidden aria-live="polite"></div></div>
 <dialog id="direction"><h2 id="directionTitle"></h2><p>The green Start and red End will switch places. The road length and ID stay the same.</p><p>Leave the boxes unchecked if the register is correct and only the line was drawn backwards.</p><div id="pairOptions"></div><footer><button id="cancelDirection">Cancel</button> <button id="applyDirection" class="primary">Reverse direction</button></footer></dialog><dialog id="compare"><h2>Merge two roads</h2><p id="joinInfo"></p><div class="scroll"><table><thead><tr><th>Attribute</th><th>Selected road</th><th>Second road</th></tr></thead><tbody id="records"></tbody></table></div><footer><button id="stopMerge">Cancel</button> <button class="primary" id="keepA"></button> <button class="primary" id="keepB"></button></footer></dialog>
 <aside><button id="undo" disabled>↶ Undo edit</button><form id="officerBox" hidden autocomplete="off"><h3>Section contact</h3><label>Responsible officer name<input required maxlength="120" id="officerName" readonly></label><label>Phone number<input type="tel" required inputmode="numeric" maxlength="10" pattern="[0-9]{10}" id="officerPhone" readonly></label><button id="officerSave" class="primary" hidden>Save officer details</button><small role="status" id="officerStatus"></small></form><h3 style="margin-top:14px">Road attributes</h3><div id="note" role="status">Choose a section .gpkg or a ZIP of sections. The filename identifies the section.</div>
-<div id="details" hidden><b id="lengthText"></b><p>Drag a vertex to move it. Drag a segment to add a vertex. Alt-click a vertex to remove it. For a continuous merge, snap to the Endpoint marker.</p>
+<div id="details" hidden><h2 id="recordName"></h2><b id="lengthText"></b><details><summary>Alignment editing tips</summary><p>Drag a vertex to move it. Drag a segment to add a vertex. Alt-click a vertex to remove it. For a continuous merge, snap to the Endpoint marker.</p></details>
 <div id="directionTools"><button id="reverse" class="primary">⇄ Reverse direction</button> <button id="fitRoad">Fit road</button></div><div id="operations"><button id="extend">Extend</button><button id="cut">Cut</button><button id="merge">Merge</button></div> <button id="reset">Reset road</button><div id="form"></div></div>
 <p id="help">Local drafts stay in this tab. Download your work before closing. Open your private KHRI link for online editing.</p></aside></main>
 <dialog id="login"><form method="dialog"><h2>Shared workspace</h2><label><input id="url" type="hidden" value="https://khri-road-sections.itzarunrnath.chatgpt.site"></label><label>Admin or section key<input type="password" id="key" required></label><button class="primary">Connect</button> <button type="button" onclick="this.closest('dialog').close()">Cancel</button></form></dialog>
@@ -263,7 +278,7 @@ function prepareRoad(line){
  for(const c of visibleColumns()){
  const k=c.name;if(c.pk||k===geom||/blob/i.test(c.type))continue
  const l=document.createElement('label'),el=document.createElement('input')
- l.textContent=k;el.dataset.field=k;el.value=defaults[k]??'';el.required=!!c.notnull&&c.dflt_value==null
+ l.textContent=fieldLabel(k);l.title=k;el.dataset.field=k;el.value=defaults[k]??'';el.required=!!c.notnull&&c.dflt_value==null
  if(/INT|REAL|FLOAT|DOUBLE|NUMERIC/i.test(c.type)){el.type='number';el.step=/INT/i.test(c.type)?'1':'any'}
  if(k==='digital_length_km')el.readOnly=true
  l.append(el);$('attrs').append(l)
@@ -577,11 +592,24 @@ function loadLayer(i){
  source.addFeatures(features);showLayers();render();list();fit();note(crs+' · Select a road on the map or in the list.')
 }
 $('layers').onchange=guard(()=>loadLayer(+$('layers').value))
+function fieldLabel(k){
+ const known={road_name_ce:'Road name (CE)',road_name_proposed:'Proposed road name',price_asset_id:'PRICE asset ID',sh_no:'SH number',sl_no:'Serial number',no_of_stretches:'Number of stretches',stretch_no:'Stretch number',core_road:'Core road',crn_pct:'CRN (%)'}
+ return known[k]||k.replace(/_(km|m)$/i,' ($1)').replace(/_/g,' ').replace(/^./,x=>x.toUpperCase())
+}
+function roadName(row){
+ const k=Object.keys(row).find(k=>/^(road[ _]?name|name|name_of_road)$/i.test(k))
+ return [row.road_name_ce,row.road_name_proposed,row[k]].map(v=>String(v??'').trim()).find(v=>v&&!/^(null|n\/a|-)$/i.test(v))||'Unnamed road'
+}
+function showName(){
+ const name=road?roadName(road.row):''
+ $('roadTitle').hidden=!road
+ $('recordName').textContent=$('roadTitle').textContent=name
+}
 function list(){
+ showName()
  $('roads').replaceChildren();$('count').textContent=features.length+' roads'
  for(const f of features){
- const k=Object.keys(f.row).find(k=>/^(road[ _]?name|name|name_of_road)$/i.test(k))
- const label='#'+f.row[pk]+'  '+(f.row.road_name_ce||f.row.road_name_proposed||f.row[k]||'Road')
+ const label='#'+f.row[pk]+'  '+roadName(f.row)
  if([label,f.row.road_name_proposed,f.row.price_asset_id,f.row.start_junction,f.row.end_junction].join(' ').toLowerCase().includes($('search').value.toLowerCase()))button('roads',label,()=>choose(f,true),road===f)
  }
 }
@@ -603,19 +631,24 @@ function measure(){
  return ol.sphere.getLength(road.getGeometry())/1000}
 function choose(f,zoom=false){if(drawing)return;
  if(action){if(action.mode==='merge')compareRoads(f);return}
+ if(road!==f)$('details').parentElement.scrollTop=0
  selected.clear();selected.push(f);road=f;vector.changed();focusLayer.changed();if(zoom)fitSelected()
  $('details').hidden=false;$('form').replaceChildren();list()
  note('Road #'+f.row[pk]+' · '+table)
  $('lengthText').textContent=measure().toFixed(3)+' km · map length'
  for(const c of visibleColumns()){
  const k=c.name,v=f.row[k];if(c.pk||k===geom||v instanceof Uint8Array||/blob/i.test(c.type))continue
- const label=document.createElement('label'),el=document.createElement('textarea');el.dataset.field=k;el.rows=1;label.textContent=k;el.value=v??'';el.placeholder=v===null?'NULL':''
+ const label=document.createElement('label'),el=document.createElement('textarea');el.dataset.field=k;el.rows=1;label.textContent=fieldLabel(k);label.title=k;el.value=v??'';el.placeholder=v===null?'NULL':''
  el.onchange=guard(()=>{try{
  const a=el.value
  if(a!==''&&/INT|REAL|FLOAT|DOUBLE|NUMERIC/i.test(c.type)&&(!Number.isFinite(+a)||(/INT/i.test(c.type)&&!Number.isSafeInteger(+a))))throw Error('Invalid numeric value for '+k)
  update({[k]:a===''&&!c.notnull?null:a});list()
  }catch(e){el.value=f.row[k]??'';throw e}})
  label.append(el);$('form').append(label)
+ if(!CSS.supports('field-sizing','content')){
+ const resize=()=>{el.style.height='auto';el.style.height=(el.scrollHeight+2)+'px'}
+ el.addEventListener('input',resize);requestAnimationFrame(resize)
+ }
  }
  render()
 }
@@ -780,7 +813,7 @@ window.onbeforeunload=e=>{if(pending()){e.preventDefault();e.returnValue=''}}
 async function refresh(){
  if(busy||pending()&&!confirm('Discard unsaved changes?'))throw Error('Connection cancelled')
  const result=await (await request('')).json()
- historyList=[];clearLayers();admin=result.admin;items.clear();current=road=null;showOfficer(null);db?.close();db=null;features=[];source.clear();selected.clear();list();$('details').hidden=true;$('layers').hidden=true
+ historyList=[];clearLayers();admin=result.admin;items.clear();current=road=null;showName();showOfficer(null);db?.close();db=null;features=[];source.clear();selected.clear();list();$('details').hidden=true;$('layers').hidden=true
  for(const x of result.items)items.set(x.id,x)
  $('help').textContent='Save drafts to sync. Only KHRI can reopen completed sections.'
  $('connect').textContent='Disconnect';render();note('Connected. Select a section.')
