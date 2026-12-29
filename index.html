@@ -8,7 +8,7 @@
 <nav><label class="btn" id="upload">＋ Upload sections<input hidden id="files" type="file" accept=".gpkg,.zip" multiple></label>
 <a href="https://github.com/KHRI-PWD/Road-Network-Editor-TVM/blob/main/SETUP.md" target="_blank" rel="noopener noreferrer">Guide</a><button id="connect">Shared workspace</button><button id="refresh" hidden>Refresh sections</button><button id="link" hidden>Copy section link</button>
 <button id="save" disabled>Save draft</button><button class="primary" id="finish" disabled>Mark complete</button><button id="download" disabled>↓ GeoPackage</button><button id="bulk">↓ Completed ZIP</button></nav>
-<main><aside><h3>Layers</h3><div class="toggles"><label><input type="checkbox" id="baseOn" checked> Basemap</label><label><input type="checkbox" id="labels" checked> OpenFreeMap labels</label><label title="First and last points in stored road direction"><input type="checkbox" id="roadEnds" checked> Road ends · <b style="color:#006230">● Start</b> <b style="color:#af1021">● End</b></label><label><input type="checkbox" id="showTif" disabled> Local survey image</label><input type="file" id="tif" accept=".tif,.tiff" title="Open local GeoTIFF"><div id="checks"></div></div><hr><h3>Sections</h3><div id="sections"></div><hr><h3 id="count">Roads</h3><select id="layers" hidden></select><input id="search" placeholder="Find road or ID"><div id="roads"></div></aside>
+<main><aside><h3>Layers</h3><div class="toggles"><label><input type="checkbox" id="baseOn" checked> Basemap</label><label><input type="checkbox" id="labels" checked> OpenFreeMap labels</label><label title="First and last points in stored road direction"><input type="checkbox" id="roadEnds" checked> Selected road · <b style="color:#006230">● Start</b> <b style="color:#af1021">● End</b></label><label><input type="checkbox" id="showTif" disabled> Local survey image</label><input type="file" id="tif" accept=".tif,.tiff" title="Open local GeoTIFF"><div id="checks"></div></div><hr><h3>Sections</h3><div id="sections"></div><hr><h3 id="count">Roads</h3><select id="layers" hidden></select><input id="search" placeholder="Find road or ID"><div id="roads"></div></aside>
 <div id="map"><div id="tools"><select id="base" aria-label="Basemap"><option value="hybrid">Satellite hybrid · 2024</option><option value="free">OpenFreeMap</option><option value="osm">OpenStreetMap</option><option value="none">Roads only</option></select> <button id="retry">Retry</button> <small id="mapStatus" role="status"></small> <button id="draw" class="primary" disabled>＋ Add road</button> <button hidden id="backPoint">Undo point</button> <button id="fit">Fit section</button> <button id="snap" aria-pressed="true" title="Snap to visible road ends, points, vertices and edges">Snap on</button></div>
 <div id="step" hidden><strong id="prompt"></strong><div><button id="reversePoint">Undo point</button><button id="trimStart">Trim to start</button><button id="trimEnd">Trim to end</button><button id="applyCut">Delete red portion</button> <button id="stopEdit">Cancel</button></div></div></div>
 <dialog id="direction"><h2 id="directionTitle"></h2><p>The green Start and red End will switch places. The road length and ID stay the same.</p><p>Leave the boxes unchecked if the register is correct and only the line was drawn backwards.</p><div id="pairOptions"></div><footer><button id="cancelDirection">Cancel</button> <button id="applyDirection" class="primary">Reverse direction</button></footer></dialog><dialog id="compare"><h2>Merge two roads</h2><p id="joinInfo"></p><div class="scroll"><table><thead><tr><th>Attribute</th><th>Selected road</th><th>Second road</th></tr></thead><tbody id="records"></tbody></table></div><footer><button id="stopMerge">Cancel</button> <button class="primary" id="keepA"></button> <button class="primary" id="keepB"></button></footer></dialog>
@@ -193,30 +193,13 @@ $('labels').onchange=()=>free.changed()
 $('baseOn').onchange=()=>basemap($('baseOn').checked?$('base').value:'none')
 vector.setZIndex(10)
 // Endpoint symbols are derived from the road geometry, never stored in the GeoPackage.
-function endpointStyles(focus){
- const result=[]
- for(const start of [true,false]){
- const color=start?'#008744':'#d52034',text=start?'Start':'End'
+const focusEnds=[]
+for(const start of [true,false]){
+ const color=start?'#007944':'#c61830'
  const geometry=f=>{
  const line=f.getGeometry()
  return new ol.geom.Point((start?line.getFirstCoordinate():line.getLastCoordinate()).slice(0,2))
  }
- // A wider green dot leaves a visible rim when two roads share a junction.
- result.push(new ol.style.Style({geometry,zIndex:start?1:2,image:new ol.style.Circle({
- radius:(start?6.5:4.5)+(focus?1:0),declutterMode:'none',
- fill:new ol.style.Fill({color}),stroke:new ol.style.Stroke({color:'#fff',width:start?2:1.3})})}))
- result.push(new ol.style.Style({geometry,zIndex:focus?6:4,text:new ol.style.Text({
- text,font:focus?'bold 14px system-ui':'bold 12px system-ui',offsetY:(start?-1:1)*(focus?21:18),
- fill:new ol.style.Fill({color:start?'#006230':'#af1021'}),backgroundFill:new ol.style.Fill({color:'rgba(255,255,255,0.95)'}),
- padding:[2,4,2,4],declutterMode:focus?'obstacle':'declutter'
- })}))
- }
- return result
-}
-const normalEnds=endpointStyles(false),focusEnds=[]
-for(const start of [true,false]){
- const color=start?'#007944':'#c61830',ix=start?0:2
- const geometry=normalEnds[ix].getGeometryFunction()
  const halo=new ol.style.Style({geometry,zIndex:1,image:new ol.style.Circle({radius:17,fill:new ol.style.Fill({color:start?'#00bb6955':'#ff284855'}),stroke:new ol.style.Stroke({color,width:2})})})
  const dot=new ol.style.Style({geometry,zIndex:start?2:3,image:new ol.style.Circle({radius:start?11:9,fill:new ol.style.Fill({color}),stroke:new ol.style.Stroke({color:'white',width:3})})})
  const badge=new ol.style.Style({geometry,zIndex:4,text:new ol.style.Text({text:start?'Start':'End',font:'bold 15px system-ui',offsetY:start?-34:34,padding:[4,9,4,9],fill:new ol.style.Fill({color:'#fff'}),backgroundFill:new ol.style.Fill({color}),backgroundStroke:new ol.style.Stroke({color:'#fff',width:2})})})
@@ -224,9 +207,7 @@ for(const start of [true,false]){
 }
 const focusLayer=new ol.layer.Vector({source,zIndex:16,style:f=>f===road?focusEnds:null})
 map.addLayer(focusLayer)
-const endpointLayer=new ol.layer.Vector({source,zIndex:12,declutter:'road-ends',style:f=>f===road?null:normalEnds})
-map.addLayer(endpointLayer)
-function syncEnds(){endpointLayer.setVisible($('roadEnds').checked&&vector.getVisible());focusLayer.setVisible(endpointLayer.getVisible())}
+function syncEnds(){focusLayer.setVisible($('roadEnds').checked&&vector.getVisible())}
 $('roadEnds').onchange=syncEnds
 vector.on('change:visible',syncEnds)
 
@@ -610,13 +591,19 @@ $('fit').onclick=()=>fit()
 map.on('singleclick',guard(e=>{if(drawing)return;
  if(action?.mode==='extend'){if(!action.pen)startPen(e.coordinate);return}
  if(action?.mode==='cut'){if(!action.result)cutAt(e.coordinate);return}
- const f=map.forEachFeatureAtPixel(e.pixel,f=>f,{layerFilter:l=>l===vector,hitTolerance:6});if(f&&f!==road)choose(f)}))
+ const f=map.forEachFeatureAtPixel(e.pixel,f=>f,{layerFilter:l=>l===vector,hitTolerance:6});if(f&&f!==road)choose(f)
+ else if(!f&&!action&&road&&!busy){
+ selected.clear();road=null;vector.changed();focusLayer.changed()
+ $('details').hidden=true;$('form').replaceChildren();list();render()
+ note('Select a road to show its Start and End.')
+ }
+}))
 function measure(){
  if(/^EPSG:3264[34]$/.test(crs))return road.getGeometry().clone().transform('EPSG:3857',crs).getLength()/1000
  return ol.sphere.getLength(road.getGeometry())/1000}
 function choose(f,zoom=false){if(drawing)return;
  if(action){if(action.mode==='merge')compareRoads(f);return}
- selected.clear();selected.push(f);road=f;vector.changed();endpointLayer.changed();focusLayer.changed();if(zoom)fitSelected()
+ selected.clear();selected.push(f);road=f;vector.changed();focusLayer.changed();if(zoom)fitSelected()
  $('details').hidden=false;$('form').replaceChildren();list()
  note('Road #'+f.row[pk]+' · '+table)
  $('lengthText').textContent=measure().toFixed(3)+' km · map length'
