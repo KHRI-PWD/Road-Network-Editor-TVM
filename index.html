@@ -609,7 +609,7 @@ async function activate(x){if(action||drawing)return;
  const d=open(x.bytes),ls=layers(d)
  historyList=[];db?.close();db=d;current=x;x.layers=ls;showOfficer(x)
  $('layers').replaceChildren(...ls.map(([n],i)=>new Option(n,i)));$('layers').hidden=ls.length<2
- render();loadLayer(0)
+ render();loadLayer(0);rememberSection()
 }
 function loadLayer(i){
  selected.clear();source.clear();road=null;features=[];$('details').hidden=true;$('form').replaceChildren();$('search').value='';list()
@@ -850,17 +850,44 @@ $('bulk').onclick=guard(async()=>{
 })
 const pending=()=>[...items.values()].some(x=>x.dirty||x.local)
 window.onbeforeunload=e=>{if(pending()){e.preventDefault();e.returnValue=''}}
+// Keep credentials out of the address. Only this tab's matching history entry can resume.
+let entry=history.state?.khriEntry
+function forgetWorkspace(){
+ if(entry){try{sessionStorage.removeItem('khri-editor:'+entry)}catch{}}
+ entry=null
+ history.replaceState(null,'',location.pathname)
+}
+function rememberSection(){
+ if(api===sharedHost&&entry)history.replaceState({khriEntry:entry,section:current?.id},'',location.pathname)
+}
+function restoreKey(){
+ if(!entry)return ''
+ try{return sessionStorage.getItem('khri-editor:'+entry)||''}catch{return ''}
+}
+function openPrivate(key){
+ entry=crypto.randomUUID()
+ try{
+ sessionStorage.setItem('khri-editor:'+entry,key)
+ history.replaceState({khriEntry:entry},'',location.pathname)
+ }catch{entry=null}
+}
 async function refresh(){
  if(busy||pending()&&!confirm('Discard unsaved changes?'))throw Error('Connection cancelled')
+ const previous=current?.id||history.state?.section
  const result=await (await request('')).json()
  historyList=[];clearLayers();admin=result.admin;items.clear();current=road=null;showName();showOfficer(null);db?.close();db=null;features=[];source.clear();selected.clear();list();$('details').hidden=true;$('layers').hidden=true
  for(const x of result.items)items.set(x.id,x)
  $('help').textContent='Save drafts to sync. Only KHRI can reopen completed sections.'
  $('connect').textContent='Disconnect';render();note('Connected. Select a section.')
  if(items.size===1)await activate(result.items[0])
+ else if(items.has(previous))await activate(items.get(previous))
 }
 $('refresh').onclick=guard(refresh)
-$('connect').onclick=()=>api?location.reload():$('login').showModal()
+$('connect').onclick=()=>{
+ if(!api)return $('login').showModal()
+ if(pending()&&!confirm('Disconnect and discard unsaved changes?'))return
+ window.onbeforeunload=null;forgetWorkspace();location.reload()
+}
 $('login').onsubmit=guard(async e=>{
  e.preventDefault();const u=new URL($('url').value)
  if(u.protocol!=='https:'&&u.hostname!=='localhost')throw Error('HTTPS required')
@@ -871,17 +898,24 @@ $('link').onclick=guard(async()=>{await navigator.clipboard.writeText(portal+'#'
 $('files').disabled=true
 guard(async()=>{
  const p=new URLSearchParams(location.hash.slice(1))
- if(p.has('key')&&!p.has('server')){
- history.replaceState(null,'',location.pathname)
- api=sharedHost;token=p.get('key')
+ if(p.has('key')&&!p.has('server'))openPrivate(p.get('key'))
+ const privateKey=p.has('key')?p.get('key'):restoreKey()
+ if(privateKey&&!p.has('server')){
+ api=sharedHost;token=privateKey
  $('upload').hidden=true;$('bulk').hidden=true;note('Opening private workspace…')
  sql=await sqlite3InitModule()
- await refresh()
+ try{await refresh()}catch(e){
+ $('refresh').hidden=false;$('refresh').textContent='Retry loading sections'
+ $('refresh').onclick=()=>location.reload()
+ $('connect').textContent='Disconnect'
+ throw Error('Unable to load roads. Retry loading sections or reopen your private link. '+e.message)
+ }
  $('files').disabled=false;$('bulk').hidden=!admin
  $('help').textContent='Save drafts online before leaving. Use your original private link to return.'
  return
  }
  sql=await sqlite3InitModule();render();$('files').disabled=false
+ if(!p.has('server'))note('For online editing, open your original private section link. For local editing, upload a GeoPackage or ZIP.')
  if(p.has('server')){
  $('url').value=p.get('server');$('key').value=p.get('key')||'';history.replaceState(null,'',location.pathname);$('login').showModal()
  }
