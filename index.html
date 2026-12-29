@@ -18,12 +18,13 @@
 #details summary{cursor:pointer;color:#006557;font-weight:600;margin-top:6px}
 #form{border-top:1px solid #cbdbe4;padding-top:14px}
 @media(max-width:600px){#attrs{grid-template-columns:1fr}#recordName{top:0}#roadTitle{font-size:15px}}
+#sections{max-height:32vh;overflow:auto}#progress{color:#006558}#sections .ready{border-left:4px solid #007668}#sections .row{display:flex;gap:4px}#sections .getFile{width:auto;flex:none;color:#006558;font-size:18px}
 </style>
 <header><strong>Kerala Highway Research Institute</strong><b>Road Network Editor</b> <span id="info">Loading GIS…</span></header>
 <nav><label class="btn" id="upload">＋ Upload sections<input hidden id="files" type="file" accept=".gpkg,.zip" multiple></label>
 <a href="https://github.com/KHRI-PWD/Road-Network-Editor/blob/main/SETUP.md" target="_blank" rel="noopener noreferrer">Guide</a><button id="connect">Shared workspace</button><button id="refresh" hidden>Refresh sections</button><button id="link" hidden>Copy section link</button>
 <button id="save" disabled>Save draft</button><button class="primary" id="finish" disabled>Mark complete</button><button id="download" disabled>↓ GeoPackage</button><button id="bulk">↓ Completed ZIP</button></nav>
-<main><aside><h3>Layers</h3><div class="toggles"><label><input type="checkbox" id="baseOn" checked> Basemap</label><label><input type="checkbox" id="labels" checked> OpenFreeMap labels</label><label title="First and last points in stored road direction"><input type="checkbox" id="roadEnds" checked> Selected road · <b style="color:#006230">● Start</b> <b style="color:#af1021">● End</b></label><label><input type="checkbox" id="showTif" disabled> Local survey image</label><input type="file" id="tif" accept=".tif,.tiff" title="Open local GeoTIFF"><div id="checks"></div></div><hr><h3>Sections</h3><div id="sections"></div><hr><h3 id="count">Roads</h3><select id="layers" hidden></select><input id="search" placeholder="Find road or ID"><div id="roads"></div></aside>
+<main><aside><h3>Layers</h3><div class="toggles"><label><input type="checkbox" id="baseOn" checked> Basemap</label><label><input type="checkbox" id="labels" checked> OpenFreeMap labels</label><label title="First and last points in stored road direction"><input type="checkbox" id="roadEnds" checked> Selected road · <b style="color:#006230">● Start</b> <b style="color:#af1021">● End</b></label><label><input type="checkbox" id="showTif" disabled> Local survey image</label><input type="file" id="tif" accept=".tif,.tiff" title="Open local GeoTIFF"><div id="checks"></div></div><hr><h3>Sections</h3><div id="sectionFilters" hidden><b id="progress"></b><input id="sectionQuery" type="search" placeholder="Find a section" aria-label="Find a section"><select id="sectionStatus" aria-label="Section status"><option value="all">All sections</option><option value="complete">Completed only</option><option value="pending">Pending only</option></select></div><div id="sections"></div><hr><h3 id="count">Roads</h3><select id="layers" hidden></select><input id="search" placeholder="Find road or ID"><div id="roads"></div></aside>
 <div id="map"><div id="tools"><select id="base" aria-label="Basemap"><option value="hybrid">Satellite hybrid · 2024</option><option value="free">OpenFreeMap</option><option value="osm" selected>OpenStreetMap</option><option value="none">Roads only</option></select> <button id="retry">Retry</button> <small id="mapStatus" role="status"></small> <button id="draw" class="primary" disabled>＋ Add road</button> <button hidden id="backPoint">Undo point</button> <button id="fit">Fit section</button> <button id="snap" aria-pressed="true" title="Snap to visible road ends, points, vertices and edges">Snap on</button></div>
 <div id="step" hidden><strong id="prompt"></strong><div><button id="reversePoint">Undo point</button><button id="trimStart">Trim to start</button><button id="trimEnd">Trim to end</button><button id="applyCut">Delete red portion</button> <button id="stopEdit">Cancel</button></div></div><div id="roadTitle" hidden aria-live="polite"></div></div>
 <dialog id="direction"><h2 id="directionTitle"></h2><p>The green Start and red End will switch places. The road length and ID stay the same.</p><p>Leave the boxes unchecked if the register is correct and only the line was drawn backwards.</p><div id="pairOptions"></div><footer><button id="cancelDirection">Cancel</button> <button id="applyDirection" class="primary">Reverse direction</button></footer></dialog><dialog id="compare"><h2>Merge two roads</h2><p id="joinInfo"></p><div class="scroll"><table><thead><tr><th>Attribute</th><th>Selected road</th><th>Second road</th></tr></thead><tbody id="records"></tbody></table></div><footer><button id="stopMerge">Cancel</button> <button class="primary" id="keepA"></button> <button class="primary" id="keepB"></button></footer></dialog>
@@ -540,9 +541,42 @@ async function showOfficer(section){
  }catch{if(current===section)status.textContent='Contact unavailable. Refresh sections to retry.'}
 }
 
-function render(){
+function renderSections(){
+ const all=[...items.values()],done=x=>x.state==='Complete'&&!x.dirty
+ const status=$('sectionStatus').value,q=$('sectionQuery').value.trim().toLowerCase()
+ const filter=admin||all.length>1
+ $('sectionFilters').hidden=!filter
+ $('progress').textContent=all.filter(done).length+' of '+all.length+' completed'
+ const scroll=$('sections').scrollTop
  $('sections').replaceChildren()
- for(const x of items.values())button('sections',x.name+' · '+(x.dirty?'Unsaved':x.state),()=>activate(x),x===current)
+ for(const x of all){
+ if(filter&&(!x.name.toLowerCase().includes(q)||(status!=='all'&&done(x)!==(status==='complete'))))continue
+ const row=document.createElement('div');row.className='row'
+ const b=document.createElement('button');b.textContent=x.name+' · '+(x.dirty?'Unsaved':x.state)
+ b.className=(x===current?'active ':'')+(done(x)?'ready':'')
+ b.onclick=guard(()=>activate(x));row.append(b)
+ if(done(x)&&admin&&api){
+ const get=document.createElement('button');get.className='getFile';get.textContent='↓'
+ get.title='Download completed GeoPackage for '+x.name;get.setAttribute('aria-label',get.title)
+ get.onclick=guard(async()=>{
+ get.disabled=true
+ try{
+ const r=await request('/'+x.id)
+ if(r.headers.get('X-State')!=='Complete')throw Error('Section reopened. Refresh sections.')
+ const a=document.createElement('a');a.href=URL.createObjectURL(await r.blob())
+ a.download=x.name.replace(/[\\/]/g,'-')+'_Complete.gpkg';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)
+ }finally{get.disabled=false}
+ })
+ row.append(get)
+ }
+ $('sections').append(row)
+ }
+ if(filter&&!$('sections').childElementCount)$('sections').textContent='No matching sections'
+ $('sections').scrollTop=scroll
+}
+$('sectionQuery').oninput=$('sectionStatus').onchange=renderSections
+function render(){
+ renderSections()
  $('info').textContent=(api?admin?'KHRI admin':'Section editor':'Local only')+' · '+items.size+' sections'
  const lock=!current||busy||current.state==='Complete'
  for(const id of ['save','finish','undo','reset'])$(id).disabled=lock
@@ -768,7 +802,8 @@ $('files').onchange=guard(async e=>{
  if([...items.values()].some(x=>x.name===name))throw Error('Section already exists: '+name)
  const bytes=new Uint8Array(await file.arrayBuffer()),d=open(bytes);layers(d);d.close()
  const x=api?await (await request('?name='+encodeURIComponent(name),bytes)).json():{id:name,name,state:'New'}
- x.bytes=bytes;items.set(x.id,x);render();if(!current)await activate(x)
+ if(!api||!current)x.bytes=bytes
+ items.set(x.id,x);render();if(!current)await activate(x)
  }
  note('Loaded '+files.length+' section files. Select a road to edit.')
 })
