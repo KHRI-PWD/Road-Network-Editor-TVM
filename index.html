@@ -8,7 +8,7 @@
 <nav><label class="btn" id="upload">＋ Upload sections<input hidden id="files" type="file" accept=".gpkg,.zip" multiple></label>
 <a href="https://github.com/KHRI-PWD/Road-Network-Editor-TVM/blob/main/SETUP.md" target="_blank" rel="noopener noreferrer">Guide</a><button id="connect">Shared workspace</button><button id="refresh" hidden>Refresh sections</button><button id="link" hidden>Copy section link</button>
 <button id="save" disabled>Save draft</button><button class="primary" id="finish" disabled>Mark complete</button><button id="download" disabled>↓ GeoPackage</button><button id="bulk">↓ Completed ZIP</button></nav>
-<main><aside><h3>Layers</h3><div class="toggles"><label><input type="checkbox" id="baseOn" checked> Basemap</label><label><input type="checkbox" id="labels" checked> OpenFreeMap labels</label><label><input type="checkbox" id="showTif" disabled> Local survey image</label><input type="file" id="tif" accept=".tif,.tiff" title="Open local GeoTIFF"><div id="checks"></div></div><hr><h3>Sections</h3><div id="sections"></div><hr><h3 id="count">Roads</h3><select id="layers" hidden></select><input id="search" placeholder="Find road or ID"><div id="roads"></div></aside>
+<main><aside><h3>Layers</h3><div class="toggles"><label><input type="checkbox" id="baseOn" checked> Basemap</label><label><input type="checkbox" id="labels" checked> OpenFreeMap labels</label><label title="First and last points in stored road direction"><input type="checkbox" id="roadEnds" checked> Road ends · <b style="color:#006230">● Start</b> <b style="color:#af1021">● End</b></label><label><input type="checkbox" id="showTif" disabled> Local survey image</label><input type="file" id="tif" accept=".tif,.tiff" title="Open local GeoTIFF"><div id="checks"></div></div><hr><h3>Sections</h3><div id="sections"></div><hr><h3 id="count">Roads</h3><select id="layers" hidden></select><input id="search" placeholder="Find road or ID"><div id="roads"></div></aside>
 <div id="map"><div id="tools"><select id="base" aria-label="Basemap"><option value="hybrid">Satellite hybrid · 2024</option><option value="free">OpenFreeMap</option><option value="osm">OpenStreetMap</option><option value="none">Roads only</option></select> <button id="retry">Retry</button> <small id="mapStatus" role="status"></small> <button id="draw" class="primary" disabled>＋ Add road</button> <button hidden id="backPoint">Undo point</button> <button id="fit">Fit section</button> <button id="snap" aria-pressed="true" title="Snap to visible road ends, points, vertices and edges">Snap on</button></div>
 <div id="step" hidden><strong id="prompt"></strong><div><button id="reversePoint">Undo point</button><button id="trimStart">Trim to start</button><button id="trimEnd">Trim to end</button><button id="applyCut">Delete red portion</button> <button id="stopEdit">Cancel</button></div></div></div>
 <dialog id="compare"><h2>Merge two roads</h2><p id="joinInfo"></p><div class="scroll"><table><thead><tr><th>Attribute</th><th>Selected road</th><th>Second road</th></tr></thead><tbody id="records"></tbody></table></div><footer><button id="stopMerge">Cancel</button> <button class="primary" id="keepA"></button> <button class="primary" id="keepB"></button></footer></dialog>
@@ -192,6 +192,34 @@ $('showTif').onchange=e=>tif?.setVisible(e.target.checked)
 $('labels').onchange=()=>free.changed()
 $('baseOn').onchange=()=>basemap($('baseOn').checked?$('base').value:'none')
 vector.setZIndex(10)
+// Endpoint symbols are derived from the road geometry, never stored in the GeoPackage.
+function endpointStyles(focus){
+ const result=[]
+ for(const start of [true,false]){
+ const color=start?'#008744':'#d52034',text=start?'Start':'End'
+ const geometry=f=>{
+ const line=f.getGeometry()
+ return new ol.geom.Point((start?line.getFirstCoordinate():line.getLastCoordinate()).slice(0,2))
+ }
+ // A wider green dot leaves a visible rim when two roads share a junction.
+ result.push(new ol.style.Style({geometry,zIndex:start?1:2,image:new ol.style.Circle({
+ radius:(start?6.5:4.5)+(focus?1:0),declutterMode:'none',
+ fill:new ol.style.Fill({color}),stroke:new ol.style.Stroke({color:'#fff',width:start?2:1.3})})}))
+ result.push(new ol.style.Style({geometry,zIndex:focus?6:4,text:new ol.style.Text({
+ text,font:focus?'bold 14px system-ui':'bold 12px system-ui',offsetY:(start?-1:1)*(focus?21:18),
+ fill:new ol.style.Fill({color:start?'#006230':'#af1021'}),backgroundFill:new ol.style.Fill({color:'rgba(255,255,255,0.95)'}),
+ padding:[2,4,2,4],declutterMode:focus?'obstacle':'declutter'
+ })}))
+ }
+ return result
+}
+const normalEnds=endpointStyles(false),focusEnds=endpointStyles(true)
+const endpointLayer=new ol.layer.Vector({source,zIndex:12,declutter:'road-ends',style:f=>f===road?focusEnds:normalEnds})
+map.addLayer(endpointLayer)
+function syncEnds(){endpointLayer.setVisible($('roadEnds').checked&&vector.getVisible())}
+$('roadEnds').onchange=syncEnds
+vector.on('change:visible',syncEnds)
+
 function clearLayers(){clearSnap();
  for(const l of overlays)map.removeLayer(l)
  overlays=[];$('checks').replaceChildren()
@@ -578,7 +606,7 @@ function measure(){
  return ol.sphere.getLength(road.getGeometry())/1000}
 function choose(f,zoom=false){if(drawing)return;
  if(action){if(action.mode==='merge')compareRoads(f);return}
- selected.clear();selected.push(f);road=f;vector.changed();if(zoom)fit(f.getGeometry().getExtent())
+ selected.clear();selected.push(f);road=f;vector.changed();endpointLayer.changed();if(zoom)fit(f.getGeometry().getExtent())
  $('details').hidden=false;$('form').replaceChildren();list()
  note('Road #'+f.row[pk]+' · '+table)
  $('lengthText').textContent=measure().toFixed(3)+' km · map length'
