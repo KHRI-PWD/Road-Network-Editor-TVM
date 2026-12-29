@@ -4,17 +4,18 @@
 <style>
 *{box-sizing:border-box}body{margin:0;color:#173554;font:14px/1.45 system-ui;background:#edf3f6}header,nav{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 18px;background:#11304c;color:white}header strong{color:#70e4c6;letter-spacing:2px;border-right:1px solid #567085;padding-right:14px}header b{font-size:18px}header span{margin-left:auto}nav{background:white;color:inherit;border-bottom:1px solid #cedae2}main{display:grid;grid-template-columns:260px 1fr 300px;height:calc(100dvh - 126px);min-height:510px}aside{background:white;padding:16px;overflow:auto}h3{font-size:12px;letter-spacing:1.5px;text-transform:uppercase;color:#50708a;margin:0 0 12px}button,input,select,textarea,.btn{font:inherit;color:inherit;background:white;border:1px solid #ccd9e2;padding:8px 11px;border-radius:7px;max-width:100%}button,.btn{cursor:pointer;font-weight:600}button:hover,.active{background:#e1f5f2;color:#006554}.primary,.btn{background:#007668;color:white;border-color:#007668}.primary:hover{background:#00584d;color:white}button:disabled{opacity:.5;cursor:default}aside input,textarea,aside select,#roads button,#sections button{display:block;width:100%;text-align:left;margin:5px 0 10px;overflow-wrap:anywhere}p,small,label{color:#51687c;font-size:13px}.btn{color:white}hr{border:0;border-top:1px solid #dae3e9;margin:18px 0}#map{min-width:0;position:relative}#tools{position:absolute;z-index:3;right:10px;top:10px;box-shadow:0 3px 16px #1233}#note{background:#e0f4ef;padding:10px;color:#005c55;border-radius:6px;margin-bottom:12px;overflow-wrap:anywhere}#form{margin-top:12px}#info{color:#84efda}dialog{border:none;border-radius:12px;width:380px}dialog input{width:100%;margin-bottom:12px}dialog::backdrop{background:#0b223b88}@media(max-width:850px){main{display:flex;flex-direction:column;height:auto}#map{height:54vh;order:-1}#roads,#sections{max-height:175px;overflow:auto}header span{margin:0}nav{padding:8px}aside{overflow:visible}}
 </style>
-<header><strong>KHRI</strong><b>Road Network Editor</b> Thiruvananthapuram <span id="info">Loading GIS…</span></header>
-<nav><label class="btn" id="upload">＋ Upload sections<input hidden id="files" type="file" accept=".gpkg" multiple></label>
+<header><strong>KHRI</strong><b>Road Network Editor</b> Thiruvananthapuram &amp; Kollam <span id="info">Loading GIS…</span></header>
+<nav><label class="btn" id="upload">＋ Upload sections<input hidden id="files" type="file" accept=".gpkg,.zip" multiple></label>
 <a href="https://github.com/KHRI-PWD/Road-Network-Editor-TVM/blob/main/SETUP.md" target="_blank" rel="noopener noreferrer">Guide</a><button id="connect">Shared workspace</button><button id="refresh" hidden>Refresh sections</button><button id="link" hidden>Copy section link</button>
-<button id="save" disabled>Save draft</button><button class="primary" id="finish" disabled>Mark complete</button><button id="download" disabled>↓ GeoPackage</button></nav>
+<button id="save" disabled>Save draft</button><button class="primary" id="finish" disabled>Mark complete</button><button id="download" disabled>↓ GeoPackage</button><button id="bulk">↓ Completed ZIP</button></nav>
 <main><aside><h3>Sections</h3><div id="sections"></div><hr><h3 id="count">Roads</h3><select id="layers" hidden></select><input id="search" placeholder="Find road or ID"><div id="roads"></div></aside>
 <div id="map"><div id="tools"><button id="fit">Fit section</button> <button id="snap">Snap off</button></div></div>
-<aside><h3>Road attributes</h3><div id="note" role="status">Choose one .gpkg per section. The filename identifies the section.</div>
+<aside><h3>Road attributes</h3><div id="note" role="status">Choose a section .gpkg or a ZIP of sections. The filename identifies the section.</div>
 <div id="details" hidden><b id="lengthText"></b><p>Drag a vertex to move it. Drag a segment to add a vertex. Alt-click a vertex to remove it.</p>
 <button id="undo">Undo shape</button> <button id="reset">Reset road</button><div id="form"></div></div>
 <p id="help">Local drafts stay in this tab. Download your work before closing. Shared editing requires a configured KHRI server.</p></aside></main>
 <dialog id="login"><form method="dialog"><h2>Shared workspace</h2><label>KHRI server URL<input id="url" required placeholder="https://…"></label><label>Admin or section key<input type="password" id="key" required></label><button class="primary">Connect</button> <button type="button" onclick="this.closest('dialog').close()">Cancel</button></form></dialog>
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/ol@10.6.1/dist/ol.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/proj4@2.15.0/dist/proj4.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@sqlite.org/sqlite-wasm@3.49.1-build1/sqlite-wasm/jswasm/sqlite3.js"></script>
@@ -103,15 +104,17 @@ function list(){
  $('roads').replaceChildren();$('count').textContent=features.length+' roads'
  for(const f of features){
  const k=Object.keys(f.row).find(k=>/^(road[ _]?name|name|name_of_road)$/i.test(k))
- const label='#'+f.row[pk]+'  '+(f.row[k]||'Road')
- if(label.toLowerCase().includes($('search').value.toLowerCase()))button('roads',label,()=>choose(f,true),road===f)
+ const label='#'+f.row[pk]+'  '+(f.row.road_name_ce||f.row.road_name_proposed||f.row[k]||'Road')
+ if([label,f.row.road_name_proposed,f.row.price_asset_id,f.row.start_junction,f.row.end_junction].join(' ').toLowerCase().includes($('search').value.toLowerCase()))button('roads',label,()=>choose(f,true),road===f)
  }
 }
 $('search').oninput=list
 function fit(ext=source.getExtent()){if(!ol.extent.isEmpty(ext))map.getView().fit(ext,{padding:[55,35,35,35],maxZoom:19})}
 $('fit').onclick=()=>fit()
 map.on('singleclick',e=>{const f=map.forEachFeatureAtPixel(e.pixel,f=>f,{layerFilter:l=>l===vector,hitTolerance:6});if(f&&f!==road)choose(f)})
-function measure(){return ol.sphere.getLength(road.getGeometry())/1000}
+function measure(){
+ if(/^EPSG:3264[34]$/.test(crs))return road.getGeometry().clone().transform('EPSG:3857',crs).getLength()/1000
+ return ol.sphere.getLength(road.getGeometry())/1000}
 function choose(f,zoom=false){
  selected.clear();selected.push(f);road=f;vector.changed();historyList=[];if(zoom)fit(f.getGeometry().getExtent())
  $('details').hidden=false;$('form').replaceChildren();list()
@@ -119,7 +122,7 @@ function choose(f,zoom=false){
  $('lengthText').textContent=measure().toFixed(3)+' km · map length'
  for(const c of cols){
  const k=c.name,v=f.row[k];if(c.pk||k===geom||v instanceof Uint8Array||/blob/i.test(c.type))continue
- const label=document.createElement('label'),el=document.createElement('textarea');el.rows=1;label.textContent=k;el.value=v??'';el.placeholder=v===null?'NULL':''
+ const label=document.createElement('label'),el=document.createElement('textarea');el.dataset.field=k;el.rows=1;label.textContent=k;el.value=v??'';el.placeholder=v===null?'NULL':''
  el.onchange=guard(()=>{try{
  const a=el.value
  if(a!==''&&/INT|REAL|FLOAT|DOUBLE|NUMERIC/i.test(c.type)&&(!Number.isFinite(+a)||(/INT/i.test(c.type)&&!Number.isSafeInteger(+a))))throw Error('Invalid numeric value for '+k)
@@ -150,7 +153,20 @@ function shape(previous){
  if(!measure()||!g.getExtent().every(Number.isFinite))throw Error('Invalid line')
  const raw=new Uint8Array(wkb.writeGeometry(g)),b=new Uint8Array(8+raw.length)
  b.set(road.row[geom].slice(0,8));b[3]&=1;b.set(raw,8)
- update({[geom]:b});$('lengthText').textContent=measure().toFixed(3)+' km · map length'
+ const changes={[geom]:b}
+ if('digital_length_km' in road.row && /^EPSG:3264[34]$/.test(crs)){
+ const km=measure(),ref=road.row.corrected_length_km
+ changes.digital_length_km=+km.toFixed(9)
+ if(ref>0){
+ const delta=(km-ref)*1000
+ if('length_delta_m' in road.row)changes.length_delta_m=+delta.toFixed(3)
+ if('length_delta_pct' in road.row)changes.length_delta_pct=+(delta/(10*ref)).toFixed(3)
+ if(road.row.tolerance_m>0&&'length_check' in road.row)changes.length_check=Math.abs(delta)<=road.row.tolerance_m?'Within':'Outside'
+ }
+ }
+ update(changes)
+ for(const el of $('form').querySelectorAll('textarea'))if(Object.hasOwn(changes,el.dataset.field))el.value=changes[el.dataset.field]
+ $('lengthText').textContent=measure().toFixed(3)+' km · map length'
  note('Alignment changed. Check any stored length fields before saving.')
  }catch(e){road.setGeometry(previous);throw e}
 }
@@ -164,14 +180,25 @@ async function request(path,body){
  return r
 }
 $('files').onchange=guard(async e=>{
- if(busy)return;const files=[...e.target.files];e.target.value=''
+ if(busy)return;const chosen=[...e.target.files];e.target.value=''
+ const files=[]
+ for(const f of chosen){
+ if(!/\.zip$/i.test(f.name)){files.push(f);continue}
+ const zip=await JSZip.loadAsync(f)
+ for(const entry of Object.values(zip.files)){
+ if(entry.dir||! /\.gpkg$/i.test(entry.name)||entry.name.includes('__MACOSX'))continue
+ files.push({name:entry.name.split('/').pop(),arrayBuffer:()=>entry.async('arraybuffer')})
+ }
+ }
+ if(!files.length)throw Error('No GeoPackages in archive')
  for(const file of files){
  const name=file.name.replace(/\.gpkg$/i,'')
  if([...items.values()].some(x=>x.name===name))throw Error('Section already exists: '+name)
  const bytes=new Uint8Array(await file.arrayBuffer()),d=open(bytes);layers(d);d.close()
  const x=api?await (await request('?name='+encodeURIComponent(name),bytes)).json():{id:name,name,state:'New'}
- x.bytes=bytes;items.set(x.id,x);render();await activate(x)
+ x.bytes=bytes;items.set(x.id,x);render();if(!current)await activate(x)
  }
+ note('Loaded '+files.length+' section files. Select a road to edit.')
 })
 async function save(state){
  if(busy)return
@@ -189,6 +216,25 @@ $('save').onclick=guard(()=>save('Draft'))
 $('finish').onclick=guard(()=>current.state==='Complete'?save('Draft'):confirm('Mark the entire section complete, including all layers?')&&save('Complete'))
 $('download').onclick=guard(()=>{
  snapshot();const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([current.bytes]));a.download=current.name+'_'+(current.dirty?'Draft':current.state)+'.gpkg';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)
+})
+$('bulk').onclick=guard(async()=>{
+ if(busy)return
+ const z=new JSZip()
+ snapshot()
+ const completed=api?(await (await request('')).json()).items:[...items.values()]
+ let n=0
+ for(const x of completed){
+ if(x.state!=='Complete'||x.dirty)continue
+ let bytes=x.bytes
+ if(api){
+ const r=await request('/'+x.id)
+ if(r.headers.get('X-State')!=='Complete')continue
+ bytes=await r.arrayBuffer()
+ }
+ z.file(x.name.replace(/[^a-zA-Z0-9 _-]/g,'_')+'_'+(++n)+'_Complete.gpkg',bytes)
+ }
+ if(!n)throw Error('No completed sections to download.')
+ const a=document.createElement('a');a.href=URL.createObjectURL(await z.generateAsync({type:'blob',compression:'DEFLATE'}));a.download='KHRI_Completed_Sections.zip';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)
 })
 const pending=()=>[...items.values()].some(x=>x.dirty||x.local)
 window.onbeforeunload=e=>{if(pending()){e.preventDefault();e.returnValue=''}}
