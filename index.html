@@ -556,7 +556,31 @@ function mergeWith(keep){
 $('keepA').onclick=guard(()=>mergeWith(road))
 $('keepB').onclick=guard(()=>mergeWith(action.other))
 
+const roadFields=[
+ ['Division','division'],
+ ['Section','section'],
+ ['Serial number','sl_no','serial_number'],
+ ['Road name (CE)','road_name_ce','ce_name','road_name','name_of_road','name'],
+ ['Proposed road name','road_name_proposed','proposed_name'],
+ ['PRICE asset ID','price_asset_id'],
+ ['Road class','road_class'],
+ ['SH number','sh_no','sh_number'],
+ ['Start junction','start_junction'],
+ ['End junction','end_junction'],
+ ['Start chainage (m)','start_chainage_m','start_ch_m'],
+ ['End chainage (m)','end_chainage_m','end_ch_m'],
+ ['Corrected length (km)','corrected_length_km'],
+ ['Number of stretches','no_of_stretches','stretches'],
+ ['Stretch number','stretch_no'],
+ ['Single stretch','single_stretch'],
+ ['Core road','core_road'],
+ ['Digital length (km)','digital_length_km']
+]
 function visibleColumns(){
+ if(table.toLowerCase()==='roads'){
+ const byName=new Map(cols.map(c=>[c.name.toLowerCase(),c]))
+ return roadFields.map(([label,...keys])=>keys.map(k=>byName.get(k)).find(Boolean)).filter(Boolean)
+ }
  const end=cols.findIndex(c=>/^digital[ _]?length(?:[ _]?km)?$/i.test(c.name))
  return (end<0?cols:cols.slice(0,end+1)).filter(c=>!/^(responsible_officer(_name)?|officer_phone|phone_number)$/i.test(c.name))
 }
@@ -683,8 +707,8 @@ function loadLayer(i){
 }
 $('layers').onchange=guard(()=>loadLayer(+$('layers').value))
 function fieldLabel(k){
- const known={digital_length_km:'Digital length (km)',ce_name:'Road name (CE)',proposed_name:'Proposed road name',road_name_ce:'Road name (CE)',road_name_proposed:'Proposed road name',price_asset_id:'PRICE asset ID',sh_no:'SH number',sl_no:'Serial number',no_of_stretches:'Number of stretches',stretch_no:'Stretch number',core_road:'Core road',crn_pct:'CRN (%)'}
- return known[k]||k.replace(/_(km|m)$/i,' ($1)').replace(/_/g,' ').replace(/^./,x=>x.toUpperCase())
+ const match=roadFields.find(([label,...keys])=>keys.includes(k.toLowerCase()))
+ return match?.[0]||k.replace(/_(km|m)$/i,' ($1)').replace(/_/g,' ').replace(/^./,x=>x.toUpperCase())
 }
 function roadNames(row){
  const keys=['road_name_ce','ce_name','road_name_proposed','proposed_name','road_name','name','name_of_road']
