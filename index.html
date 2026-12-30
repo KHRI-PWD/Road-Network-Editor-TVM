@@ -27,7 +27,7 @@
 #officerNameText{display:block;overflow-wrap:anywhere;color:#102e44;font-weight:700;font-size:16px;margin-bottom:8px}
 #officerBox [hidden]{display:none}
 #form label:last-child:has([data-field="digital_length_km"]){color:#006554}
-</style>
+#endpointTools{display:flex;gap:6px;margin:8px 0}#endpointTools button{flex:1}#setStart{color:#006736;background:#e6f8ee}#setEnd{color:#ad1731;background:#fff0f2}</style>
 <header><strong>Kerala Highway Research Institute</strong><b>Road Network Editor</b> <span id="info">Loading GIS…</span></header>
 <nav><label class="btn" id="upload">＋ Upload sections<input hidden id="files" type="file" accept=".gpkg,.zip" multiple></label>
 <a href="https://github.com/KHRI-PWD/Road-Network-Editor/blob/main/SETUP.md" target="_blank" rel="noopener noreferrer">Guide</a><button id="connect">Shared workspace</button><button id="refresh" hidden>Refresh sections</button><button id="link" hidden>Copy section link</button>
@@ -38,7 +38,7 @@
 <dialog id="direction"><h2 id="directionTitle"></h2><p>The green Start and red End will switch places. The road length and ID stay the same.</p><p>Leave the boxes unchecked if the register is correct and only the line was drawn backwards.</p><div id="pairOptions"></div><footer><button id="cancelDirection">Cancel</button> <button id="applyDirection" class="primary">Reverse direction</button></footer></dialog><dialog id="compare"><h2>Merge two roads</h2><p id="joinInfo"></p><div class="scroll"><table><thead><tr><th>Attribute</th><th>Selected road</th><th>Second road</th></tr></thead><tbody id="records"></tbody></table></div><footer><button id="stopMerge">Cancel</button> <button class="primary" id="keepA"></button> <button class="primary" id="keepB"></button></footer></dialog>
 <aside><button id="undo" disabled>↶ Undo edit</button><form id="officerBox" hidden autocomplete="off"><h3>Responsible officer</h3><label>Officer name<input required maxlength="120" id="officerName" readonly><span id="officerNameText" hidden></span></label><label>Phone number<input type="tel" required inputmode="numeric" maxlength="10" pattern="[0-9]{10}" id="officerPhone" readonly></label><button id="officerSave" class="primary" hidden>Save officer details</button><small role="status" id="officerStatus"></small></form><h3 style="margin-top:14px">Road attributes</h3><div id="note" role="status">Choose a section .gpkg or a ZIP of sections. The filename identifies the section.</div>
 <div id="details" hidden><h2 id="recordName"></h2><b id="lengthText"></b><details><summary>Alignment editing tips</summary><p>Drag a vertex to move it. Drag a segment to add a vertex. Alt-click a vertex to remove it. For a continuous merge, snap to the Endpoint marker.</p></details>
-<div id="directionTools"><button id="reverse" class="primary">⇄ Reverse direction</button> <button id="fitRoad">Fit road</button></div><div id="operations"><button id="extend">Extend</button><button id="cut">Cut</button><button id="merge">Merge</button></div> <button id="reset">Reset road</button><div id="form"></div></div>
+<div id="directionTools"><button id="reverse" class="primary">⇄ Reverse direction</button> <button id="fitRoad">Fit road</button></div><div id="endpointTools"><button id="setStart">● Set start</button><button id="setEnd">● Set end</button></div><div id="operations"><button id="extend">Extend</button><button id="cut">Cut</button><button id="merge">Merge</button></div> <button id="reset">Reset road</button><div id="form"></div></div>
 <p id="help">Local drafts stay in this tab. Download your work before closing. Open your private KHRI link for online editing.</p></aside></main>
 <dialog id="login"><form method="dialog"><h2>Shared workspace</h2><label><input id="url" type="hidden" value="https://khri-road-sections.itzarunrnath.chatgpt.site"></label><label>Admin or section key<input type="password" id="key" required></label><button class="primary">Connect</button> <button type="button" onclick="this.closest('dialog').close()">Cancel</button></form></dialog>
 <dialog id="newroad"><form id="insert"><h2>New road</h2><p>Enter the road name and available attributes. Check the section and chainages before adding.</p><div id="attrs"></div><footer><div id="issue" role="alert"></div><button class="primary">Add to Roads</button> <button type="button" id="discard">Discard</button></footer></form></dialog>
@@ -147,6 +147,7 @@ function targetNear(p,skip){
  return best
 }
 function snapEvent(e){
+ if(e.type==='pointermove'&&settingEnd())return true
  const drag=e.type==='pointerdrag'&&modify.getActive()&&road
  const sketch=drawing||action?.pen
  if(!current||busy||current.state==='Complete'||!vector.getVisible()||
@@ -372,7 +373,10 @@ function begin(mode){
  action={mode,parts:partsOf(road)}
  $('step').hidden=false
  for(const k of ['applyCut','reversePoint','trimStart','trimEnd'])$(k).hidden=true
- if(mode==='extend'){
+ $('applyCut').textContent='Delete red portion'
+ if(settingEnd()){
+ message('Click the new '+(mode==='setStart'?'start':'end')+' on this road. Click the opposite endpoint to reverse direction.')
+ }else if(mode==='extend'){
  for(const a of action.parts)for(const p of [a[0],a.at(-1)])showHint(new ol.geom.Point(p))
  message('Click a green endpoint to extend this road.')
  }else if(mode==='cut'){
@@ -380,7 +384,7 @@ function begin(mode){
  }else message('Choose a second road on the map or in the road list.')
  render()
 }
-for(const id of ['extend','cut','merge'])$(id).onclick=guard(()=>begin(id))
+for(const id of ['extend','cut','merge','setStart','setEnd'])$(id).onclick=guard(()=>begin(id))
 $('stopEdit').onclick=()=>{endTool();note('Cancelled. No changes made.')}
 $('compare').oncancel=e=>{e.preventDefault();endTool()}
 $('stopMerge').onclick=endTool
@@ -432,6 +436,48 @@ function startPen(p){
  $('reversePoint').hidden=false
  $('reversePoint').onclick=()=>{pen.removeLastPoint();if(!pen.getOverlay().getSource().getFeatures().length)pen.appendCoordinates([hit.q])}
  message('Click to add bends. Double-click the new endpoint to finish.')
+}
+function settingEnd(){return action?.mode==='setStart'||action?.mode==='setEnd'}
+function endHit(p){
+ const h=locate(p)
+ if(snap.getActive()){
+ const t=targetNear(p)
+ if(t&&distance(road.getGeometry().getClosestPoint(t.q),t.q)<1e-6)return locate(t.q)
+ }
+ return h
+}
+map.on('pointermove',e=>{
+ if(!settingEnd()||!snap.getActive())return; if(e.dragging){clearSnap();return}
+ try{const h=endHit(e.coordinate);snapMark.dataset.label=Number.isInteger(h.j)?'Vertex':'Edge';indicator.setPosition(h.q)}
+ catch{clearSnap()}
+})
+function pickEnd(p){
+ const start=action.mode==='setStart',label=start?'start':'end',parts=action.parts
+ action.result=null;hints.clear();clearSnap();$('applyCut').hidden=true
+ let h
+ try{h=endHit(p)}catch{return message('Click closer to the selected line to set its '+label+'.')}
+ const {i,j,q}=h,cs=parts[i],first=parts[0][0],last=parts.at(-1).at(-1)
+ if(distance(q,start?first:last)<1e-6)return message('Already the '+label+'. Pick another point or cancel.')
+ if(distance(q,start?last:first)<1e-6){endTool();$('reverse').click();return}
+ const left=clean([...cs.filter((_,k)=>k<j),q]),right=clean([q,...cs.filter((_,k)=>k>j)])
+ const before=parts.slice(0,i),after=parts.slice(i+1)
+ const keep=start?[right,...after]:[...before,left]
+ const remove=start?[...before,left]:[right,...after]
+ if(parts.length===1&&distance(first,last)<1e-6){
+ action.result=[clean([...right,...left.slice(1)])]
+ message('Closed road. Move both start and end here without removing any length?')
+ }else{
+ if((start?right:left).length<2)return message('This is a break between parts. Pick a point on the part you want to keep.')
+ geometryOf(road,keep)
+ let length=0
+ for(const line of remove)if(line.length>1){
+ const g=new ol.geom.LineString(line);length+=ol.sphere.getLength(g);showHint(g,'#d51b40')
+ }
+ action.result=keep
+ message('Set new '+label+'? Remove all red linework ('+length.toFixed(1)+' m'+(remove.length>1?', including other parts':'')+'). Click again to adjust.')
+ }
+ showHint(new ol.geom.Point(q),start?'#007944':'#c61830')
+ $('applyCut').textContent='Confirm '+label;$('applyCut').hidden=false
 }
 function cutAt(p){
  const h=locate(p)
@@ -597,7 +643,7 @@ function render(){
  $('refresh').hidden=!api
  $('upload').hidden=!!api&&!admin
  modify.setActive(!lock&&!drawing&&!action&&vector.getVisible())
- for(const k of ['cut','merge','extend','reverse'])$(k).disabled=lock||!!drawing||!!action||!road||!vector.getVisible()
+ for(const k of ['cut','merge','extend','reverse','setStart','setEnd'])$(k).disabled=lock||!!drawing||!!action||!road||!vector.getVisible()
  $('undo').disabled=lock||!!action||!!drawing||!historyList.length
  $('reset').disabled=lock||!!action||!!drawing
  $('draw').disabled=!!action||lock||!vector.getVisible()||table?.toLowerCase()!=='roads'
@@ -667,6 +713,7 @@ function fit(ext=source.getExtent()){if(!ol.extent.isEmpty(ext))map.getView().fi
 $('fit').onclick=()=>fit()
 map.on('singleclick',guard(e=>{if(drawing)return;
  if(action?.mode==='extend'){if(!action.pen)startPen(e.coordinate);return}
+ if(settingEnd()){pickEnd(e.coordinate);return}
  if(action?.mode==='cut'){if(!action.result)cutAt(e.coordinate);return}
  const f=map.forEachFeatureAtPixel(e.pixel,f=>f,{layerFilter:l=>l===vector,hitTolerance:6});if(f&&f!==road)choose(f)
  else if(!f&&!action&&road&&!busy){
@@ -707,7 +754,7 @@ function reverseLine(g){
  if(g.getType()==='MultiLineString')return new ol.geom.MultiLineString(cs.reverse().map(part=>part.reverse()))
  throw Error('Select a line feature.')
 }
-const fieldPairs=[['start_junction','end_junction','junctions'],['start_chainage_m','end_chainage_m','chainages']]
+const fieldPairs=[['start_junction','end_junction','junctions'],['start_chainage_m','end_chainage_m','chainages'],['start_ch_m','end_ch_m','chainages']]
 $('reverse').onclick=guard(()=>{
  if(!road||busy||action||drawing||current.state==='Complete')return
  $('directionTitle').textContent='Reverse road #'+road.row[pk]+'?'
